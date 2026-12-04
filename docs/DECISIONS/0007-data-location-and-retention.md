@@ -1,6 +1,6 @@
 # ADR-0007: Data location and retention
 
-- **Status:** Proposed, awaiting owner choice. Implemented with the recommended option; switching is a one-line default change.
+- **Status:** Accepted. The owner chose option 1 on 2026-12-04.
 - **Date:** 2026-12-04
 - **Requirements:** blueprint 15.1, SEC-005, section 20 item 8
 
@@ -14,7 +14,7 @@ Options put to the owner:
 2. Separate folder per Windows user (`%LOCALAPPDATA%\TrigunAeroOS`), nothing auto-deleted.
 3. Shared folder, with old flight telemetry deleted after a set age.
 
-## Decision (provisional)
+## Decision
 
 - **Root:** `%ProgramData%\TrigunAeroOS` in Production. In Development, `./data` under the working directory. `TrigunAeroOS:DataDirectory` (or `APP_DATA_DIRECTORY`) overrides both.
 - **Layout:** `Data\`, `Logs\`, `Backups\`, `Flights\`, `Maps\`, `Media\` under the root (blueprint 15.1, plus `Backups\`).

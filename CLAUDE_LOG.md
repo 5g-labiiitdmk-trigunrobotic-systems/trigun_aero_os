@@ -146,7 +146,7 @@ This log records how Claude approached each task in this repository and why each
 
 ### Open items
 
-- The owner's answer on data location and retention. The recommended option is implemented (ADR-0007).
+- ~~The owner's answer on data location and retention.~~ Decided on 2026-12-04: the owner chose the shared `%ProgramData%` folder with nothing deleted automatically, the option already implemented. ADR-0007 is now Accepted.
 - ACLs on `%ProgramData%\TrigunAeroOS` are applied by the installer (Phase 9).
 - There is no UI for backup and restore yet (UI is deferred).
 - Next: Phase 3 (authentication and authorization), after the owner's go-ahead.
