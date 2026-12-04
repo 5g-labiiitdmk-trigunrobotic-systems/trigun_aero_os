@@ -1,0 +1,12 @@
+# Architecture decision records
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-modular-monolith-and-layering.md) | Modular monolith and layering rules | Accepted |
+| [0003](0003-technology-baseline.md) | Technology baseline and dependency policy | Accepted |
+| [0004](0004-configuration-and-secrets.md) | Configuration layering and secrets | Accepted |
+| [0005](0005-build-quality-gates-and-ci.md) | Build quality gates and CI | Accepted |
+| [0006](0006-provisional-defaults-for-open-owner-decisions.md) | Provisional defaults for open owner decisions | **Proposed, awaiting owner** |
+
+Copy [`template.md`](template.md) for a new record. Number sequentially and never reuse a number; supersede instead of editing an accepted decision.

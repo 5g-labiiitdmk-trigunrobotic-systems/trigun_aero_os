@@ -1,0 +1,30 @@
+<Window x:Class="TrigunAeroOS.Desktop.Views.ShellWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:TrigunAeroOS.Desktop.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
+        Title="{Binding Title}"
+        Width="640" Height="400"
+        WindowStartupLocation="CenterScreen">
+    <!--
+        Minimal functional shell for engineering tests only. Layout, colors, typography and
+        navigation wait for the separate UI/UX specification (blueprint section 21).
+    -->
+    <StackPanel Margin="16">
+        <TextBlock Text="{Binding Title}" FontSize="20" Margin="0,0,0,12" />
+        <TextBlock>
+            <Run Text="Version: " /><Run Text="{Binding Version, Mode=OneWay}" />
+        </TextBlock>
+        <TextBlock>
+            <Run Text="Environment: " /><Run Text="{Binding EnvironmentName, Mode=OneWay}" />
+        </TextBlock>
+        <TextBlock>
+            <Run Text="Runtime: " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
+        </TextBlock>
+        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap"
+                   Text="Engineering build. No vehicle connection or control features are present." />
+    </StackPanel>
+</Window>

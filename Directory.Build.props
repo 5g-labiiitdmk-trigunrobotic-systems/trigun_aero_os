@@ -1,0 +1,34 @@
+<Project>
+  <!-- Shared build settings for every project in the repository. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Static analysis: warnings fail the build (blueprint 13.5, "no new unexplained warnings"). -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: public XML docs are not required yet. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!-- Supply chain: pinned versions via central package management + committed lock files. -->
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+
+    <!-- Lets the Windows-only Desktop project restore and compile on Linux/macOS dev machines. It still only runs on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <Company>Trigun Robotic Systems</Company>
+    <Product>Trigun AeroOS</Product>
+    <Version>0.1.0</Version>
+    <InformationalVersion>0.1.0-phase1</InformationalVersion>
+  </PropertyGroup>
+</Project>
