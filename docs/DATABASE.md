@@ -1,0 +1,64 @@
+# Database
+
+Trigun AeroOS keeps its structured data in one local SQLite file. Design decisions are in [ADR-0008](DECISIONS/0008-local-persistence-design.md); the data folder is in [ADR-0007](DECISIONS/0007-data-location-and-retention.md).
+
+## Location
+
+| Environment | Database file |
+|---|---|
+| Production | `%ProgramData%\TrigunAeroOS\Data\trigun-aeroos.db` |
+| Development | `./data/Data/trigun-aeroos-dev.db` (under the working directory) |
+
+Backups go to `Backups\` next to `Data\`, named `trigun-aeroos-<UTC time>-<reason>.db`.
+
+## Schema (version 1)
+
+Created by [`0001_initial_schema.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0001_initial_schema.sql).
+
+```mermaid
+erDiagram
+    USERS ||--o{ MISSIONS : owns
+    USERS ||--o{ FLIGHT_SESSIONS : operates
+    USERS ||--o{ AUDIT_EVENTS : performs
+    VEHICLES ||--o{ MISSIONS : "targeted by"
+    VEHICLES ||--o{ FLIGHT_SESSIONS : records
+    MISSIONS ||--o{ WAYPOINTS : contains
+```
+
+| Table | Purpose | Key rules |
+|---|---|---|
+| `users` | Local accounts (no credentials yet) | Username unique ignoring case; role from a fixed list |
+| `vehicles` | Vehicle profiles | Name and type required |
+| `missions` | Mission records | Owner must exist; status `Draft` or `Archived` |
+| `waypoints` | Ordered mission points | Primary key `(mission_id, sequence_number)`; latitude/longitude ranges; altitude present only with a reference |
+| `flight_sessions` | Recording sessions | Status from the session state machine; end not before start |
+| `audit_events` | Append-only audit trail | Triggers refuse `UPDATE` and `DELETE`; details must be valid JSON up to 8 KB |
+| `schema_migrations` | Applied migrations | Version, name, SHA-256 checksum, time |
+
+All timestamps are UTC text in the form `2026-12-04T14:15:45.1234567Z`.
+
+## Startup sequence
+
+1. Validate settings. An invalid or escaping database path stops startup with a message naming the setting.
+2. Create the data folders if missing.
+3. If the database exists, run `PRAGMA integrity_check` and `PRAGMA foreign_key_check`. **If either fails, startup stops and the file is left untouched**, so it can be inspected or replaced from a backup.
+4. Read the schema version and verify the checksum of every applied migration. A database from a newer build, or one whose migration history was edited, stops startup.
+5. If migrations are pending on an existing database, take a backup first.
+6. Apply pending migrations, each in its own transaction.
+7. **Recovery scan (LOG-004):** any flight session still marked `Recording` cannot be live, because recording only happens inside a running application. Each is marked `Interrupted`, with its end time set to the discovery time, and a `flight_session.interrupted` audit event is written in the same transaction.
+
+## Recovery behaviour
+
+| Situation | What happens | What the operator does |
+|---|---|---|
+| App closed or crashed mid-transaction | SQLite rolls the transaction back on next open; committed data is kept (`synchronous = FULL`) | Nothing |
+| App closed while recording | Session marked `Interrupted` at next start, with an audit event | Review the session; telemetry recovery comes in Phase 5 |
+| Database file damaged | Startup stops with "failed its integrity check"; the file is not modified | Restore a backup |
+| Database from a newer build | Startup stops; nothing is changed | Use the newer build |
+| Migration fails | That migration's transaction rolls back; the pre-migration backup is in `Backups\` | Report the error; the backup holds the previous state |
+
+## Backup and restore
+
+- `IDatabaseMaintenance.BackupAsync` uses SQLite's online backup API, so it is consistent while the app runs, and integrity-checks the result.
+- `RestoreAsync` verifies the backup (integrity check and a recognised schema history) before touching anything, backs up the current database as `…-pre-restore.db`, replaces the live database, then migrates it forward if the backup is older.
+- There is no UI for these yet (UI is deferred). They are covered by `BackupRestoreTests`.

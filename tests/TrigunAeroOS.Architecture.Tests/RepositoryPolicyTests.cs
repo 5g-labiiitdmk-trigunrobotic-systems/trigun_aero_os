@@ -59,7 +59,7 @@ public sealed partial class RepositoryPolicyTests
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
-            "APP_LOG_LEVEL", "APP_DATABASE_PATH", "APP_SIMULATOR_ENABLED", "APP_SIMULATOR_PROFILE",
+            "APP_LOG_LEVEL", "APP_DATA_DIRECTORY", "APP_DATABASE_PATH", "APP_SIMULATOR_ENABLED", "APP_SIMULATOR_PROFILE",
         };
 
         var keys = File.ReadAllLines(Path.Combine(Root, ".env.example"))

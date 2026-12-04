@@ -19,8 +19,10 @@ The blueprint recommends C#, .NET 10 LTS, WPF, CommunityToolkit.Mvvm, Microsoft.
 | MVVM | CommunityToolkit.Mvvm 8.4.2 |
 | Host, DI, configuration, options, logging abstractions | Microsoft.Extensions.* 10.0.15 |
 | Tests | xUnit 2.9.3 with Microsoft.NET.Test.Sdk 18.12.0 and coverlet |
+| Database (Phase 2) | Microsoft.Data.Sqlite 10.0.15 (bundles SQLitePCLRaw / e_sqlite3), see ADR-0008 |
+| Logging (Phase 2) | Serilog 4.4.2, Serilog.Extensions.Hosting 10.0.0, Serilog.Sinks.File 8.0.0, Serilog.Formatting.Compact 3.1.0 |
 
-**Deferred to the phase that needs them** (each needs a license review first, see LICENSES.md): Serilog (Phase 2, once the data/log directory is decided), Microsoft.Data.Sqlite (2), Argon2id library (3), NetTopologySuite, GDAL/OGR, Mapsui (4), FFmpeg (5), FlaUI (6), BenchmarkDotNet (8), installer tooling (9). A mocking library (NSubstitute or Moq) is added with the first test that needs one; NSubstitute is preferred.
+**Deferred to the phase that needs them** (each needs a license review first, see LICENSES.md): Argon2id library (3), NetTopologySuite, GDAL/OGR, Mapsui (4), FFmpeg (5), FlaUI (6), BenchmarkDotNet (8), installer tooling (9). A mocking library (NSubstitute or Moq) is added with the first test that needs one; NSubstitute is preferred.
 
 **Dependency policy**
 

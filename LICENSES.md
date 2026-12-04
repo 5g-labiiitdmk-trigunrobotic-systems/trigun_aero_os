@@ -12,6 +12,13 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | Microsoft.Extensions.Hosting | 10.0.15 | MIT | Desktop | Generic host, DI, logging |
 | Microsoft.Extensions.Configuration (+ .Json) | 10.0.15 | MIT | Infrastructure | Layered configuration |
 | Microsoft.Extensions.Options (+ .ConfigurationExtensions) | 10.0.15 | MIT | Application, Infrastructure | Settings binding and validation |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.15 | MIT | Infrastructure | Logging interfaces |
+| Microsoft.Data.Sqlite | 10.0.15 | MIT | Infrastructure | SQLite ADO.NET provider |
+| SQLitePCLRaw.bundle_e_sqlite3 (+ core, lib, provider) | 2.1.13 (transitive) | Apache-2.0 | Infrastructure | Ships the native `e_sqlite3` library. SQLite itself is public domain. |
+| Serilog | 4.4.2 | Apache-2.0 | Infrastructure | Structured logging |
+| Serilog.Sinks.File | 8.0.0 | Apache-2.0 | Infrastructure | Rolling log files |
+| Serilog.Formatting.Compact | 3.1.0 | Apache-2.0 | Infrastructure | CLEF JSON log format |
+| Serilog.Extensions.Hosting | 10.0.0 | Apache-2.0 | Desktop | Connects Serilog to the generic host |
 
 ## Test-only dependencies (not redistributed)
 
@@ -26,8 +33,6 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 
 | Dependency | Phase | Concern |
 |---|---|---|
-| Microsoft.Data.Sqlite / SQLitePCLRaw | 2 | MIT / Apache-2.0; SQLite itself is public domain. Confirm native bundle. |
-| Serilog (+ sinks) | 2 | Apache-2.0. |
 | Argon2id library | 3 | Choose a maintained, reviewed implementation; check license and audit history. |
 | NetTopologySuite | 4 | BSD-3-Clause / EDL. |
 | GDAL/OGR | 4 | MIT/X core, but native builds pull in drivers with other licenses (some GPL/LGPL). Needs a build-specific review. |

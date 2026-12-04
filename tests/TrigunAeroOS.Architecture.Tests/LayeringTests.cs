@@ -54,6 +54,7 @@ public sealed class LayeringTests
     [InlineData("WindowsBase")]
     [InlineData("Microsoft.Data.Sqlite")]
     [InlineData("System.IO.Ports")]
+    [InlineData("Serilog")]
     public void Core_layers_do_not_reference_ui_storage_or_transport_libraries(string forbidden)
     {
         foreach (var assembly in new[] { Domain, Contracts, ApplicationLayer })

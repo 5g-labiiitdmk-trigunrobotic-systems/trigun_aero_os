@@ -2,7 +2,9 @@
 
 Trigun AeroOS is an independently designed, offline-first Windows Ground Control Station (GCS) for authorised UAV operators and engineering teams. It is built in C# on .NET 10 with a WPF desktop shell, as a modular monolith.
 
-> **Status: Phase 1 (project setup).** The repository holds a buildable skeleton, configuration handling, quality gates and CI. There are no vehicle connection, telemetry, mission or flight-control features yet. Flight-control commands are out of scope until a separate safety specification is approved.
+> **Status: Phase 2 (database and backend foundation).** The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1, plus the domain model, local SQLite storage with migrations, backup/restore, a crash-recovery scan and structured logging. There is no sign-in, vehicle connection, telemetry or flight-control feature yet. Flight-control commands are out of scope until a separate safety specification is approved.
+>
+> Why each change was made is recorded in [`CLAUDE_LOG.md`](CLAUDE_LOG.md).
 
 The architecture source of truth is the *Trigun AeroOS Technical Architecture & Engineering Specification* (v1.0). Decisions taken while implementing it are recorded in [`docs/DECISIONS`](docs/DECISIONS).
 
@@ -41,18 +43,19 @@ src/
   TrigunAeroOS.Desktop/         WPF shell and composition root (Windows only)
 tests/
   TrigunAeroOS.Architecture.Tests/   layering rules and repository secret policy
+  TrigunAeroOS.Domain.Tests/         entity rules
   TrigunAeroOS.Application.Tests/
-  TrigunAeroOS.Infrastructure.Tests/
+  TrigunAeroOS.Infrastructure.Tests/ configuration, SQLite (real files), backup/restore, logging
 config/      appsettings.json and appsettings.Development.json
 docs/        architecture, decision records, reviews
 scripts/     build, test, format, run and environment checks
 ```
 
-More projects (Domain, Integration, Security, Desktop UI and Performance tests) are added when the phase that needs them starts, rather than created empty.
+More projects (Integration, Security, Desktop UI and Performance tests) are added when the phase that needs them starts, rather than created empty.
 
 ## Configuration and secrets
 
-Non-secret settings live in `config/appsettings*.json`. For local development you can copy `.env.example` to `.env`; the `.env` file is Git-ignored and is read only when the real process environment sets `APP_ENVIRONMENT=Development`. Secrets never go in configuration files or `.env`; production secrets use Windows DPAPI / Credential Manager. Details are in [ADR-0004](docs/DECISIONS/0004-configuration-and-secrets.md) and [SECURITY.md](SECURITY.md).
+Non-secret settings live in `config/appsettings*.json`. Application data (database, logs, backups) lives under `%ProgramData%\TrigunAeroOS` in Production and `./data` in Development; see [docs/DATABASE.md](docs/DATABASE.md). For local development you can copy `.env.example` to `.env`; the `.env` file is Git-ignored and is read only when the real process environment sets `APP_ENVIRONMENT=Development`. Secrets never go in configuration files or `.env`; production secrets use Windows DPAPI / Credential Manager. Details are in [ADR-0004](docs/DECISIONS/0004-configuration-and-secrets.md) and [SECURITY.md](SECURITY.md).
 
 ## Scope guardrails
 

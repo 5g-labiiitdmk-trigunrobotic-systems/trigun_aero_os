@@ -31,13 +31,23 @@ flowchart BT
 
 `TrigunAeroOS.Architecture.Tests` checks these rules on every build.
 
-## What exists after Phase 1
+## What exists so far
+
+**Phase 1**
 
 - **Configuration** (`Infrastructure/Configuration`): layered settings with a strict `.env` parser, an allow-list of `APP_*` variables, and an environment switch that defaults to Production. See [ADR-0004](DECISIONS/0004-configuration-and-secrets.md).
 - **Settings validation** (`Application/Settings`): `AppSettings` is validated at startup; the shell shows a safe error and exits if it is invalid.
 - **Build information** (APP-007): `IApplicationInfoProvider` reports product, version, environment and runtime.
-- **Desktop shell**: a generic host, DI and a single window that displays build information. It has no commands.
+
+**Phase 2**
+
+- **Domain model** (`Domain/`): `User`, `VehicleProfile`, `Mission` with ordered `Waypoint`s, `FlightSession` with an explicit state machine, append-only `AuditEvent`, and the `GeoCoordinate` value type. Entities check their own invariants and refuse corrupt data on load.
+- **Persistence contracts** (`Application/Abstractions/Persistence`): repositories, `IUnitOfWork` for transaction boundaries, `IDatabaseMaintenance`, `PersistenceException`.
+- **SQLite implementation** (`Infrastructure/Persistence`): migrations, repositories, unit of work, integrity check, backup and restore. See [DATABASE.md](DATABASE.md) and [ADR-0008](DECISIONS/0008-local-persistence-design.md).
+- **Recovery scan** (`Application/FlightLogs/FlightSessionRecoveryService`): closes sessions left `Recording` after a crash.
+- **Data folders and logging** (`Infrastructure/FileStorage`, `Infrastructure/Logging`): one data root with the blueprint's subfolders, and daily structured JSON log files. See [ADR-0007](DECISIONS/0007-data-location-and-retention.md).
+- **Desktop startup** now prepares the database and runs the recovery scan off the UI thread before showing the shell, and shows a safe error if the database cannot be opened.
 
 ## What comes next
 
-Phase 2 (database and backend foundation) adds domain entities, SQLite with migrations, repositories, transactions and structured file logging. It starts only after owner approval.
+Phase 3 (authentication and authorization) adds credentials with Argon2id, roles and permissions, sessions and security audit events. It starts only after owner approval.

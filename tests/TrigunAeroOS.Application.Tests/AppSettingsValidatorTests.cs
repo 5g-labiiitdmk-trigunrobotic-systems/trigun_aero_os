@@ -66,4 +66,36 @@ public sealed class AppSettingsValidatorTests
 
         Assert.True(_validator.Validate(null, settings).Succeeded);
     }
+
+    [Theory]
+    [InlineData("/etc/trigun.db")]
+    [InlineData("C:\\data\\trigun.db")]
+    [InlineData("\\\\server\\share\\trigun.db")]
+    [InlineData("../trigun.db")]
+    [InlineData("Data/../../trigun.db")]
+    public void Database_path_must_stay_inside_the_data_directory(string path)
+    {
+        var result = _validator.Validate(null, new AppSettings { DatabasePath = path });
+
+        Assert.True(result.Failed);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(100_000)]
+    public void Log_retention_must_be_in_range(int days)
+    {
+        var result = _validator.Validate(null, new AppSettings { DatabasePath = "Data/x.db", LogRetentionDays = days });
+
+        Assert.True(result.Failed);
+    }
+
+    [Fact]
+    public void Malformed_data_directory_fails()
+    {
+        var result = _validator.Validate(null, new AppSettings { DatabasePath = "Data/x.db", DataDirectory = "bad\0dir" });
+
+        Assert.True(result.Failed);
+    }
 }

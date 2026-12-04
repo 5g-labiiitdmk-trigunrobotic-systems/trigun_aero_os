@@ -13,6 +13,7 @@ internal static class EnvironmentVariableMap
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["APP_LOG_LEVEL"] = "Logging:LogLevel:Default",
+            ["APP_DATA_DIRECTORY"] = "TrigunAeroOS:DataDirectory",
             ["APP_DATABASE_PATH"] = "TrigunAeroOS:DatabasePath",
             ["APP_SIMULATOR_ENABLED"] = "TrigunAeroOS:Simulator:Enabled",
             ["APP_SIMULATOR_PROFILE"] = "TrigunAeroOS:Simulator:Profile",

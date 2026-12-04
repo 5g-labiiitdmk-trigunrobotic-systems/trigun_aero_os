@@ -10,6 +10,7 @@ namespace TrigunAeroOS.Application.Settings;
 public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
 {
     private const int MaxPathLength = 260;
+    private const int MaxLogRetentionDays = 3650;
 
     public ValidateOptionsResult Validate(string? name, AppSettings options)
     {
@@ -17,15 +18,27 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
 
         var failures = new List<string>();
 
+        if (!string.IsNullOrWhiteSpace(options.DataDirectory) && !IsWellFormedPath(options.DataDirectory))
+        {
+            failures.Add($"{AppSettings.SectionName}:{nameof(AppSettings.DataDirectory)} is not a valid path.");
+        }
+
         if (string.IsNullOrWhiteSpace(options.DatabasePath))
         {
             failures.Add($"{AppSettings.SectionName}:{nameof(AppSettings.DatabasePath)} is required.");
         }
-        else if (options.DatabasePath.Length > MaxPathLength
-                 || options.DatabasePath.IndexOfAny(Path.GetInvalidPathChars()) >= 0
-                 || options.DatabasePath.Contains('\0', StringComparison.Ordinal))
+        else if (!IsWellFormedPath(options.DatabasePath))
         {
             failures.Add($"{AppSettings.SectionName}:{nameof(AppSettings.DatabasePath)} is not a valid path.");
+        }
+        else if (!IsConfinedRelativePath(options.DatabasePath))
+        {
+            failures.Add($"{AppSettings.SectionName}:{nameof(AppSettings.DatabasePath)} must be a relative path inside the data directory, without '..'.");
+        }
+
+        if (options.LogRetentionDays is < 1 or > MaxLogRetentionDays)
+        {
+            failures.Add($"{AppSettings.SectionName}:{nameof(AppSettings.LogRetentionDays)} must be between 1 and {MaxLogRetentionDays}.");
         }
 
         if (options.Simulator.Enabled && string.IsNullOrWhiteSpace(options.Simulator.Profile))
@@ -36,5 +49,22 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static bool IsWellFormedPath(string path) =>
+        path.Length <= MaxPathLength
+        && path.IndexOfAny(Path.GetInvalidPathChars()) < 0
+        && !path.Contains('\0', StringComparison.Ordinal);
+
+    /// <summary>True for a relative path with no root, drive, UNC prefix or <c>..</c> segment.</summary>
+    internal static bool IsConfinedRelativePath(string path)
+    {
+        if (Path.IsPathRooted(path) || path.StartsWith('\\') || path.StartsWith('/') || path.Contains(':', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var segments = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length > 0 && segments.All(s => s != "..");
     }
 }

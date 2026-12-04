@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using TrigunAeroOS.Application.FlightLogs;
 using TrigunAeroOS.Application.Settings;
 
 namespace TrigunAeroOS.Application;
@@ -13,6 +14,8 @@ public static class ApplicationServiceCollectionExtensions
 
         services.AddOptions<AppSettings>().ValidateOnStart();
         services.AddSingleton<IValidateOptions<AppSettings>, AppSettingsValidator>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<FlightSessionRecoveryService>();
 
         return services;
     }

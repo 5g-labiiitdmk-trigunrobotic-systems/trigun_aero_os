@@ -19,7 +19,7 @@ Blueprint section 20 lists twelve decisions the owner must make and says not to 
 | 5 | GIS formats and CRS | Candidates from the blueprint (GeoTIFF, Shapefile, GeoJSON, GeoPackage); start with GeoJSON in EPSG:4326 because it needs no native code. | Nothing | Phase 4 |
 | 6 | Mission import/export formats | **None chosen.** A documented native JSON format will be proposed in Phase 4. | Nothing | Phase 4 |
 | 7 | Camera/video in first release | **Out of first-release scope**; only the provider interface is planned. | Nothing | Phase 5 |
-| 8 | Data retention and backup | Keep all local data; no automatic deletion; manual backup. Data location to be decided in Phase 2 (machine-wide `%ProgramData%` per blueprint 15.1 is the working assumption). | `DatabasePath` setting only | **Phase 2** |
+| 8 | Data retention and backup | See [ADR-0007](0007-data-location-and-retention.md): machine-wide `%ProgramData%\TrigunAeroOS`, nothing auto-deleted, logs kept 31 days. | Data folder, logs, backups | **Phase 2 (asked)** |
 | 9 | Account model and admin recovery | First run asks the operator to create the first administrator with their own password; there is never a default password (IAM-007). Recovery process is **open**. | Nothing | **Phase 3** |
 | 10 | Commercial distribution and licensing | Proprietary, all rights reserved; no LICENSE file; only permissive dependencies (MIT, Apache-2.0, BSD) until reviewed. | LICENSES.md policy | Before adding GDAL/FFmpeg |
 | 11 | Reference PC and performance targets | **Not set.** Blueprint section 12 targets are recorded but not gated in CI. | Nothing | Phase 8 |
