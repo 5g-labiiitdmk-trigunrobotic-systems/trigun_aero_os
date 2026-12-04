@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>TrigunAeroOS.Domain</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Domain must not reference WPF, SQLite, GDAL, media libraries, transports or other TrigunAeroOS projects (ADR-0002). -->
+
+</Project>
