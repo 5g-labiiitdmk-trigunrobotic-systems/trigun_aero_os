@@ -134,7 +134,7 @@ This log records how Claude approached each task in this repository and why each
 ### Verification
 
 - Linux: Release build with 0 warnings; format check clean; 141 of 141 tests passed against real SQLite files.
-- Windows CI: runs on the PR after push (result noted in the PR).
+- Windows CI, first run: 1 of 141 tests failed. `Corrupt_file_is_reported_and_left_untouched` could not read the damaged database file afterwards because the file was locked. **Root cause:** after the integrity check failed, the SQLite connection went back to the connection pool and kept the file open. Windows locks open files; Linux does not, which is why it passed locally. This was a real product issue, not just a test issue, because an operator restoring a damaged file would hit the same lock. **Fix:** `SqliteConnectionFactory.ReleasePooledConnections()`, called whenever `InitializeAsync` fails, so a refused database file is never held open. The test was not changed.
 - Not verified: launching the WPF window on Windows.
 
 ### Deviations from the blueprint

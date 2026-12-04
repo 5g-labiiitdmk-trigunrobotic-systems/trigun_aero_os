@@ -47,6 +47,16 @@ public sealed class SqliteConnectionFactory
         }
     }
 
+    /// <summary>
+    /// Closes idle pooled connections to this database so the file is no longer held open.
+    /// Needed on Windows before the file can be inspected, copied or replaced.
+    /// </summary>
+    public void ReleasePooledConnections()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        SqliteConnection.ClearPool(connection);
+    }
+
     internal static async Task ApplyPragmasAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();

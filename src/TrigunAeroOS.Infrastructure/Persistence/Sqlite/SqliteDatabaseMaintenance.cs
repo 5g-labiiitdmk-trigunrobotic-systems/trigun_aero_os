@@ -55,7 +55,14 @@ internal sealed partial class SqliteDatabaseMaintenance(
         }
         catch (SqliteException ex)
         {
+            // Do not keep a damaged or refused file locked; the operator may need to replace it.
+            connectionFactory.ReleasePooledConnections();
             throw SqliteErrors.Translate(ex);
+        }
+        catch (PersistenceException)
+        {
+            connectionFactory.ReleasePooledConnections();
+            throw;
         }
     }
 
