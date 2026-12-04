@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>Days of log files to keep. Logs are diagnostics, not flight records.</summary>
     public int LogRetentionDays { get; set; } = 31;
 
+    /// <summary>Session timing.</summary>
+    public SecuritySettings Security { get; set; } = new();
+
     /// <summary>Simulator settings for development and automated tests. No real vehicle is involved.</summary>
     public SimulatorSettings Simulator { get; set; } = new();
 }

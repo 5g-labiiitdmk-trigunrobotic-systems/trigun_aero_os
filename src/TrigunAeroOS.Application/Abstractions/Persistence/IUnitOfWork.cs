@@ -9,6 +9,10 @@ public interface IUnitOfWork : IAsyncDisposable
 {
     IUserRepository Users { get; }
 
+    IUserCredentialRepository Credentials { get; }
+
+    IUserSessionRepository Sessions { get; }
+
     IVehicleProfileRepository Vehicles { get; }
 
     IMissionRepository Missions { get; }

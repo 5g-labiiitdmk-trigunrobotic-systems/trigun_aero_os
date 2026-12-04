@@ -18,7 +18,9 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | Serilog | 4.4.2 | Apache-2.0 | Infrastructure | Structured logging |
 | Serilog.Sinks.File | 8.0.0 | Apache-2.0 | Infrastructure | Rolling log files |
 | Serilog.Formatting.Compact | 3.1.0 | Apache-2.0 | Infrastructure | CLEF JSON log format |
-| Serilog.Extensions.Hosting | 10.0.0 | Apache-2.0 | Desktop | Connects Serilog to the generic host |
+| Serilog.Extensions.Hosting | 10.0.0 | Apache-2.0 | Desktop, AdminTool | Connects Serilog to the generic host |
+| Konscious.Security.Cryptography.Argon2 | 1.3.1 | MIT | Infrastructure | Argon2id password hashing (ADR-0009). Pure managed code, no native binary. Verified against the RFC 9106 test vector. |
+| Konscious.Security.Cryptography.Blake2 | 1.1.1 (transitive) | MIT | Infrastructure | BLAKE2b, used inside Argon2 |
 
 ## Test-only dependencies (not redistributed)
 
@@ -33,7 +35,6 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 
 | Dependency | Phase | Concern |
 |---|---|---|
-| Argon2id library | 3 | Choose a maintained, reviewed implementation; check license and audit history. |
 | NetTopologySuite | 4 | BSD-3-Clause / EDL. |
 | GDAL/OGR | 4 | MIT/X core, but native builds pull in drivers with other licenses (some GPL/LGPL). Needs a build-specific review. |
 | Mapsui | 4 | MIT. Tile sources have their own terms of use. |

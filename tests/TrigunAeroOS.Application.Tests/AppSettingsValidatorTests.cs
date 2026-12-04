@@ -98,4 +98,31 @@ public sealed class AppSettingsValidatorTests
 
         Assert.True(result.Failed);
     }
+
+    [Theory]
+    [InlineData(0, 12)]
+    [InlineData(241, 12)]
+    [InlineData(15, 0)]
+    [InlineData(15, 25)]
+    public void Session_timeouts_outside_the_safe_range_fail(int idleMinutes, int absoluteHours)
+    {
+        var settings = new AppSettings
+        {
+            DatabasePath = "Data/trigun.db",
+            Security = new SecuritySettings { IdleTimeoutMinutes = idleMinutes, AbsoluteSessionHours = absoluteHours },
+        };
+
+        var result = _validator.Validate(null, settings);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("Security", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Default_session_timeouts_are_valid()
+    {
+        var security = new AppSettings().Security;
+        Assert.Equal(15, security.IdleTimeoutMinutes);
+        Assert.Equal(12, security.AbsoluteSessionHours);
+    }
 }

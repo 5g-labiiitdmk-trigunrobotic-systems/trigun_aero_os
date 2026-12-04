@@ -2,7 +2,7 @@
 
 Trigun AeroOS is an independently designed, offline-first Windows Ground Control Station (GCS) for authorised UAV operators and engineering teams. It is built in C# on .NET 10 with a WPF desktop shell, as a modular monolith.
 
-> **Status: Phase 2 (database and backend foundation).** The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1, plus the domain model, local SQLite storage with migrations, backup/restore, a crash-recovery scan and structured logging. There is no sign-in, vehicle connection, telemetry or flight-control feature yet. Flight-control commands are out of scope until a separate safety specification is approved.
+> **Status: Phase 3 (sign-in and permissions).** The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1; the domain model, local SQLite storage, backup/restore, crash recovery and logging from Phase 2; and local accounts with Argon2id passwords, roles and permissions, session timeouts, lockout and an audit trail from Phase 3. There is no vehicle connection, telemetry or flight-control feature yet. Flight-control commands are out of scope until a separate safety specification is approved.
 >
 > Why each change was made is recorded in [`CLAUDE_LOG.md`](CLAUDE_LOG.md).
 
@@ -41,11 +41,13 @@ src/
   TrigunAeroOS.Application/     use cases, authorization, interfaces to infrastructure
   TrigunAeroOS.Infrastructure/  configuration, persistence, transports, OS integration
   TrigunAeroOS.Desktop/         WPF shell and composition root (Windows only)
+  TrigunAeroOS.AdminTool/       offline administrator password recovery (needs Windows admin rights)
 tests/
   TrigunAeroOS.Architecture.Tests/   layering rules and repository secret policy
   TrigunAeroOS.Domain.Tests/         entity rules
   TrigunAeroOS.Application.Tests/
-  TrigunAeroOS.Infrastructure.Tests/ configuration, SQLite (real files), backup/restore, logging
+  TrigunAeroOS.Infrastructure.Tests/ configuration, SQLite (real files), backup/restore, logging,
+                                     password hashing, and end-to-end sign-in and permission flows
 config/      appsettings.json and appsettings.Development.json
 docs/        architecture, decision records, reviews
 scripts/     build, test, format, run and environment checks
@@ -56,6 +58,18 @@ More projects (Integration, Security, Desktop UI and Performance tests) are adde
 ## Configuration and secrets
 
 Non-secret settings live in `config/appsettings*.json`. Application data (database, logs, backups) lives under `%ProgramData%\TrigunAeroOS` in Production and `./data` in Development; see [docs/DATABASE.md](docs/DATABASE.md). For local development you can copy `.env.example` to `.env`; the `.env` file is Git-ignored and is read only when the real process environment sets `APP_ENVIRONMENT=Development`. Secrets never go in configuration files or `.env`; production secrets use Windows DPAPI / Credential Manager. Details are in [ADR-0004](docs/DECISIONS/0004-configuration-and-secrets.md) and [SECURITY.md](SECURITY.md).
+
+## Accounts and sign-in
+
+There is no default account. On first start the application asks for the first administrator's username and password; that administrator then creates the other users, each with a temporary password they must change at first sign-in. Roles and what each may do are listed in [ADR-0009](docs/DECISIONS/0009-authentication-and-authorization.md). The session locks after 15 minutes without input and ends 12 hours after sign-in.
+
+If every administrator is locked out, close the application, open a Command Prompt with **Run as administrator**, and run:
+
+```powershell
+TrigunAeroOS.AdminTool reset-admin-password <username>
+```
+
+It asks for a temporary password at a hidden prompt, re-enables the account, and records the reset in the audit log. You will be asked to choose a new password at the next sign-in.
 
 ## Scope guardrails
 

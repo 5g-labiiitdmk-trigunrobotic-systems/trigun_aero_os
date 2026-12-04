@@ -11,15 +11,17 @@ Trigun AeroOS keeps its structured data in one local SQLite file. Design decisio
 
 Backups go to `Backups\` next to `Data\`, named `trigun-aeroos-<UTC time>-<reason>.db`.
 
-## Schema (version 1)
+## Schema (version 2)
 
-Created by [`0001_initial_schema.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0001_initial_schema.sql).
+Created by [`0001_initial_schema.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0001_initial_schema.sql) and [`0002_identity.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0002_identity.sql) (Phase 3, sign-in).
 
 ```mermaid
 erDiagram
     USERS ||--o{ MISSIONS : owns
     USERS ||--o{ FLIGHT_SESSIONS : operates
     USERS ||--o{ AUDIT_EVENTS : performs
+    USERS ||--o| USER_CREDENTIALS : "signs in with"
+    USERS ||--o{ USER_SESSIONS : opens
     VEHICLES ||--o{ MISSIONS : "targeted by"
     VEHICLES ||--o{ FLIGHT_SESSIONS : records
     MISSIONS ||--o{ WAYPOINTS : contains
@@ -27,7 +29,9 @@ erDiagram
 
 | Table | Purpose | Key rules |
 |---|---|---|
-| `users` | Local accounts (no credentials yet) | Username unique ignoring case; role from a fixed list |
+| `users` | Local accounts | Username unique ignoring case; role from a fixed list |
+| `user_credentials` | One Argon2id password hash per user, plus failed-attempt count and lockout end | Hash must be an encoded PHC string (starts with `$`), never plain text; kept apart from `users` so profile reads never load hashes |
+| `user_sessions` | Sign-in sessions | Idle timeout and absolute expiry fixed at start; end time and end reason set together; partial index on open sessions |
 | `vehicles` | Vehicle profiles | Name and type required |
 | `missions` | Mission records | Owner must exist; status `Draft` or `Archived` |
 | `waypoints` | Ordered mission points | Primary key `(mission_id, sequence_number)`; latitude/longitude ranges; altitude present only with a reference |
@@ -62,3 +66,4 @@ All timestamps are UTC text in the form `2026-12-04T14:15:45.1234567Z`.
 - `IDatabaseMaintenance.BackupAsync` uses SQLite's online backup API, so it is consistent while the app runs, and integrity-checks the result.
 - `RestoreAsync` verifies the backup (integrity check and a recognised schema history) before touching anything, backs up the current database as `…-pre-restore.db`, replaces the live database, then migrates it forward if the backup is older.
 - There is no UI for these yet (UI is deferred). They are covered by `BackupRestoreTests`.
+- From Phase 3, `DatabaseAdministrationService` wraps both behind the `BackupDatabase` and `RestoreDatabase` permissions. A restore ends every open session, because the restored accounts and roles may differ from the current ones.

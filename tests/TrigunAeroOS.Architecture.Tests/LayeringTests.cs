@@ -55,11 +55,21 @@ public sealed class LayeringTests
     [InlineData("Microsoft.Data.Sqlite")]
     [InlineData("System.IO.Ports")]
     [InlineData("Serilog")]
+    [InlineData("Konscious.Security.Cryptography.Argon2")]
     public void Core_layers_do_not_reference_ui_storage_or_transport_libraries(string forbidden)
     {
         foreach (var assembly in new[] { Domain, Contracts, ApplicationLayer })
         {
             Assert.DoesNotContain(forbidden, References(assembly));
         }
+    }
+
+    [Fact]
+    public void Password_hasher_is_reached_only_through_its_interface()
+    {
+        // Swapping the hashing library must not touch Application or Desktop code (ADR-0009).
+        var hasher = Infrastructure.GetType("TrigunAeroOS.Infrastructure.Security.Argon2idPasswordHasher", throwOnError: true)!;
+        Assert.False(hasher.IsPublic);
+        Assert.Contains(typeof(TrigunAeroOS.Application.Abstractions.Security.IPasswordHasher), hasher.GetInterfaces());
     }
 }

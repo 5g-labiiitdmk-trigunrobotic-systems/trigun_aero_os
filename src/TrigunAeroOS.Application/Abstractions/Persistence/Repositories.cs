@@ -1,6 +1,7 @@
 using TrigunAeroOS.Domain.Audit;
 using TrigunAeroOS.Domain.FlightSessions;
 using TrigunAeroOS.Domain.Missions;
+using TrigunAeroOS.Domain.Security;
 using TrigunAeroOS.Domain.Users;
 using TrigunAeroOS.Domain.Vehicles;
 
@@ -18,6 +19,33 @@ public interface IUserRepository
     Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<User>> ListAsync(PageRequest page, CancellationToken cancellationToken);
+
+    Task<int> CountAsync(CancellationToken cancellationToken);
+
+    Task<int> CountActiveInRoleAsync(UserRole role, CancellationToken cancellationToken);
+}
+
+/// <summary>Stores password hashes and sign-in failure state. Kept apart from user profiles.</summary>
+public interface IUserCredentialRepository
+{
+    Task AddAsync(UserCredential credential, CancellationToken cancellationToken);
+
+    Task UpdateAsync(UserCredential credential, CancellationToken cancellationToken);
+
+    Task<UserCredential?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken);
+}
+
+/// <summary>Stores sign-in sessions.</summary>
+public interface IUserSessionRepository
+{
+    Task AddAsync(UserSession session, CancellationToken cancellationToken);
+
+    Task UpdateAsync(UserSession session, CancellationToken cancellationToken);
+
+    Task<UserSession?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Sessions that have not ended, for one user or (when null) for everyone.</summary>
+    Task<IReadOnlyList<UserSession>> ListOpenAsync(Guid? userId, CancellationToken cancellationToken);
 }
 
 /// <summary>Stores vehicle profiles.</summary>

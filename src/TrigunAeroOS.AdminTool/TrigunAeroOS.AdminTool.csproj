@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Offline recovery tool (ADR-0009). It does one thing: give a locked-out administrator account a
+    temporary password. It refuses to run unless started with Windows administrator rights.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>TrigunAeroOS.AdminTool</RootNamespace>
+    <AssemblyName>TrigunAeroOS.AdminTool</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TrigunAeroOS.Application\TrigunAeroOS.Application.csproj" />
+    <ProjectReference Include="..\TrigunAeroOS.Infrastructure\TrigunAeroOS.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\config\appsettings*.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

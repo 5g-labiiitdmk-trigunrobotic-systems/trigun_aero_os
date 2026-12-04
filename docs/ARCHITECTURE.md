@@ -48,6 +48,16 @@ flowchart BT
 - **Data folders and logging** (`Infrastructure/FileStorage`, `Infrastructure/Logging`): one data root with the blueprint's subfolders, and daily structured JSON log files. See [ADR-0007](DECISIONS/0007-data-location-and-retention.md).
 - **Desktop startup** now prepares the database and runs the recovery scan off the UI thread before showing the shell, and shows a safe error if the database cannot be opened.
 
+**Phase 3**
+
+- **Security rules** (`Domain/Security`): `Permission`, the `RolePermissions` matrix, `PasswordPolicy`, `LockoutPolicy`, `UserCredential` and `UserSession` with idle and absolute timeouts.
+- **Security services** (`Application/Security`, `Application/Users`): `AuthenticationService` (sign-in, lock, unlock, password change, session checks), `AuthorizationService` (the single deny-by-default enforcement point, which re-reads the database on every call), `FirstRunSetupService`, `UserAdministrationService`, `AdministratorRecoveryService`. `AuditQueryService` and `DatabaseAdministrationService` show the pattern later features follow: check a permission first, then act.
+- **Infrastructure**: `Argon2idPasswordHasher` behind `IPasswordHasher`, migration `0002_identity.sql`, credential and session repositories, and a Windows elevation check.
+- **Desktop**: minimal first-run, sign-in, change-password, lock and user-administration pages; a 30-second session timer and throttled activity tracking.
+- **AdminTool**: a console tool for administrator password recovery, usable only with Windows administrator rights.
+
+See [ADR-0009](DECISIONS/0009-authentication-and-authorization.md).
+
 ## What comes next
 
-Phase 3 (authentication and authorization) adds credentials with Argon2id, roles and permissions, sessions and security audit events. It starts only after owner approval.
+Phase 4 (core functionality, blueprint section 19) starts only after owner approval.

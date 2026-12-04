@@ -1,13 +1,43 @@
+using System.Windows.Input;
+using System.Windows.Threading;
 using TrigunAeroOS.Desktop.ViewModels;
 
 namespace TrigunAeroOS.Desktop.Views;
 
-/// <summary>Minimal engineering shell window. No logic lives in code-behind.</summary>
+/// <summary>
+/// Minimal engineering shell window. Code-behind only forwards input and timer ticks to the
+/// view model, which owns every decision about the session.
+/// </summary>
 public partial class ShellWindow
 {
+    /// <summary>How often the idle and absolute timeouts are checked.</summary>
+    private static readonly TimeSpan SessionCheckInterval = TimeSpan.FromSeconds(30);
+
+    private readonly ShellViewModel _viewModel;
+    private readonly DispatcherTimer _sessionTimer;
+
     public ShellWindow(ShellViewModel viewModel)
     {
+        ArgumentNullException.ThrowIfNull(viewModel);
         InitializeComponent();
+        _viewModel = viewModel;
         DataContext = viewModel;
+
+        _sessionTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = SessionCheckInterval };
+        _sessionTimer.Tick += async (_, _) => await _viewModel.CheckSessionAsync().ConfigureAwait(true);
+        _sessionTimer.Start();
+        Closed += (_, _) => _sessionTimer.Stop();
+    }
+
+    protected override async void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        await _viewModel.NotifyUserActivityAsync().ConfigureAwait(true);
+    }
+
+    protected override async void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseDown(e);
+        await _viewModel.NotifyUserActivityAsync().ConfigureAwait(true);
     }
 }

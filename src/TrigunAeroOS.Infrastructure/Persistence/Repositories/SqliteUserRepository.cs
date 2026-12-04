@@ -71,6 +71,21 @@ internal sealed class SqliteUserRepository(SqliteConnection connection, SqliteTr
             return users;
         });
 
+    public Task<int> CountAsync(CancellationToken cancellationToken) =>
+        SqliteErrors.TranslateAsync(async () =>
+        {
+            await using var command = connection.Command(transaction, "SELECT count(*) FROM users;");
+            return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+        });
+
+    public Task<int> CountActiveInRoleAsync(UserRole role, CancellationToken cancellationToken) =>
+        SqliteErrors.TranslateAsync(async () =>
+        {
+            await using var command = connection.Command(transaction, "SELECT count(*) FROM users WHERE role = $role AND is_active = 1;")
+                .With("$role", ToText(role));
+            return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+        });
+
     private static void Bind(SqliteCommand command, User user) =>
         command.With("$id", ToText(user.Id))
             .With("$display_name", user.DisplayName)

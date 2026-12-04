@@ -150,3 +150,125 @@ This log records how Claude approached each task in this repository and why each
 - ACLs on `%ProgramData%\TrigunAeroOS` are applied by the installer (Phase 9).
 - There is no UI for backup and restore yet (UI is deferred).
 - Next: Phase 3 (authentication and authorization), after the owner's go-ahead.
+
+---
+
+## Entry 3: Phase 3 (sign-in and permissions)
+
+**Date:** 2026-12-04 · **PR:** [#1](https://github.com/5g-labiiitdmk-trigunrobotic-systems/trigun_aero_os/pull/1) · **Asked for:** "next", relayed as "start Phase 3 (sign-in and permissions), keep updating CLAUDE_LOG.md, and pause for go-ahead after this phase"
+
+### Approach
+
+1. **Start from the threat model, not the feature list.** This is a desktop app on a shared Windows PC with a local database. A Windows administrator on that PC can already copy or replace the database, so the app cannot defend against them. What sign-in can do is keep ordinary Windows users to their own Trigun role, slow down password guessing, and leave a record of who did what. Every design choice below follows from that.
+2. **One enforcement point.** Every protected operation calls `AuthorizationService.RequireAsync(permission)`. It re-reads the session, user and credential from the database each time instead of trusting what was loaded at sign-in. That costs one small query per action, and in return a role change, deactivation or password reset takes effect immediately. The UI only hides buttons; it never decides.
+3. **No new decisions for the owner where a standard exists.** Password storage follows the OWASP Password Storage Cheat Sheet (Argon2id), password rules follow NIST SP 800-63B, and the lockout is the OWASP short-and-growing pattern. Two things cannot be settled by a standard, so they are labelled Proposed in ADR-0009 and asked about: the role matrix (the blueprint itself marks the roles as Proposed) and how a locked-out administrator recovers.
+4. **Build on the recommended recovery option while the owner decides.** A decision card asked how recovery should work. I built the recommended option, a Windows-admin-only reset tool, as a separate project so it can be deleted cleanly if the owner chooses otherwise.
+5. **Choose the hashing library on evidence.** .NET has no built-in Argon2. I compared the maintained NuGet options and picked Konscious.Security.Cryptography.Argon2: MIT licence, pure managed code (no native binary to ship or review), widely used. I then **tested it against the RFC 9106 Argon2id test vector** rather than trusting it. It is wrapped behind `IPasswordHasher` and `internal`, and an architecture test keeps it there, so it can be swapped later.
+
+### Changes and justification
+
+**Domain** (`src/TrigunAeroOS.Domain/Security`)
+
+| File | What | Why |
+|---|---|---|
+| `Permission.cs` | 11 permissions: view/manage vehicles, view/edit/archive missions, view/record flight sessions, view audit log, manage users, backup, restore | IAM-002. Permissions name actions, so features ask "may I edit missions?" rather than "is this a Planner?". Roles can then change without touching feature code. There is **no vehicle-command permission**, and a test fails if one is added (guardrail, ADR-0006 item 4). |
+| `RolePermissions.cs` | The role matrix as a frozen lookup; unknown roles get nothing | Deny by default. A frozen dictionary cannot be changed at runtime. |
+| `PasswordPolicy.cs` | 12 to 128 characters, no composition rules, not the username | NIST SP 800-63B: length matters, forced symbols do not help and push people to predictable patterns. 128 is a generous cap that also bounds hashing cost. |
+| `LockoutPolicy.cs` | The 5th failure locks for 1 minute, doubling to 15 minutes | Blueprint 11.2 "lockout after repeated failures". Short lockouts stop online guessing without letting someone lock out a real operator for hours. |
+| `UserCredential.cs` | Hash, failed count, lock end, "must change password" | Kept apart from `User` so that code listing users never loads hashes (least privilege). The hash must look like an encoded hash (`$…`), so plain text cannot be stored by mistake. |
+| `UserSession.cs` | Idle timeout (refreshed by activity), absolute expiry (not refreshable), lock, end with reason | IAM-006. Locking on idle keeps unsaved work but needs the password again. The absolute limit stops a session staying open forever on an unattended PC. |
+
+**Application** (`src/TrigunAeroOS.Application`)
+
+| File | What | Why |
+|---|---|---|
+| `Abstractions/Security/IPasswordHasher.cs` | `Hash`, `Verify` returning Match, Mismatch or MatchNeedsRehash | Keeps the crypto library out of the application layer. MatchNeedsRehash lets parameters be raised later and hashes upgrade quietly at the next sign-in. |
+| `Abstractions/Security/IOperatingSystemAdministrator.cs` | "Is this process elevated?" | The recovery tool's gate, faked in tests. |
+| `Abstractions/Persistence/Repositories.cs`, `IUnitOfWork.cs` | Credential and session repositories, user counts | Needed for first-run detection and the last-administrator rule. |
+| `Settings/SecuritySettings.cs` + validator | Idle 15 min (1 to 240), absolute 12 h (1 to 24) | Sites may need different values, but configuration must not be able to switch timeouts off (blueprint 10.3). Hash parameters and lockout are **not** configurable for the same reason. |
+| `Security/AuthorizationService.cs` | The deny-by-default check described above; audits refusals | Blueprint acceptance: "unauthorized actions are denied". Idle timeout **locks** here too, the same as the shell timer, so the result does not depend on which notices first. (I found and fixed this inconsistency while writing the tests: the first version ended the session instead.) |
+| `Security/AuthenticationService.cs` | Sign in, sign out, lock, unlock, change own password, session check, activity, close sessions on exit and after a crash | Unknown usernames spend the same hashing time and get the same answer as a wrong password, so the sign-in screen does not reveal which accounts exist. The right password is refused while locked out, otherwise lockout would not slow guessing. |
+| `Security/FirstRunSetupService.cs` | Creates the first administrator only when there are no users | IAM-007: no default password. The "no users" check runs inside the write transaction, so two simultaneous setups cannot both succeed (tested). |
+| `Users/UserAdministrationService.cs` | List, create (temporary password), change role, deactivate, reactivate, reset password | IAM-003..005. Administrators cannot deactivate or demote themselves, and the last active administrator cannot be removed, so the system can never end up with nobody able to manage it. Deactivation ends the user's sessions at once. |
+| `Security/AdministratorRecoveryService.cs` | Resets an administrator's password only in an elevated Windows process; audited with Windows user and machine | ADR-0009 recovery. Adds no power that an elevated user lacks already. |
+| `Audit/AuditQueryService.cs`, `Maintenance/DatabaseAdministrationService.cs` | Audit reading and backup/restore behind permissions | Show the pattern later phases follow. A restore ends all sessions, because the restored accounts may differ. |
+| `Security/SecurityEventTypes.cs`, `AuditDetails.cs` | Fixed event names; details serialised as JSON | Consistent audit records that can be filtered. Details never include passwords or hashes. |
+
+**Infrastructure** (`src/TrigunAeroOS.Infrastructure`)
+
+| File | What | Why |
+|---|---|---|
+| `Security/Argon2idPasswordHasher.cs` | Argon2id t=3, m=64 MiB, p=2, 16-byte salt, 32-byte tag, PHC string, constant-time compare | OWASP's Argon2id guidance gives several equivalent settings; 64 MiB with t=3 takes about a quarter of a second here, which users do not notice but makes offline cracking expensive. When reading a stored hash, parameters above sane limits are refused **before** hashing, so a tampered database row cannot make sign-in allocate gigabytes. |
+| `Security/WindowsOperatingSystemAdministrator.cs` | Checks membership of the built-in Administrators role in the current (elevated) token | Returns false on non-Windows, so the recovery tool fails closed. |
+| `Persistence/Migrations/0002_identity.sql` | `user_credentials` and `user_sessions`, STRICT with CHECK constraints | The database refuses a plain-text "hash", a negative failure count, an end time without an end reason, or an expiry before the start, even from raw SQL (tested). A partial index makes the "open sessions" lookup cheap. |
+| `Persistence/Repositories/SqliteUserCredentialRepository.cs`, `SqliteUserSessionRepository.cs`, `SqliteUserRepository.cs` | Storage for the above, plus user counts | Same conventions as Phase 2. Fields fixed at session start are never rewritten by updates. |
+| `InfrastructureServiceCollectionExtensions.cs` | Registers the hasher and the elevation check | Composition stays in one place. |
+
+**Desktop** (`src/TrigunAeroOS.Desktop`)
+
+| File | What | Why |
+|---|---|---|
+| `ViewModels/ShellViewModel.cs` | Shows one page at a time and picks the first page (setup or sign-in) | Minimal shell only. The UI/UX specification is still pending, so these are plain labelled fields with no styling. |
+| `ViewModels/Pages/*.cs` | First-run, sign-in, change-password, lock, home and user-admin pages | The phase needs a way to enrol users and sign in. The home page lists what the role allows, which helps testers see the matrix. Expected errors become one message line; an ended session sends the user back to sign-in. |
+| `Behaviors/PasswordBoxAssistant.cs` | Copies a PasswordBox's text into the view model | WPF does not allow binding to a password box on purpose. This keeps MVVM without code-behind, and view models clear the value after each attempt. |
+| `Views/ShellWindow.xaml(.cs)` | One template per page; a 30-second session timer; key and mouse input reported as activity | The timer applies idle lock and absolute expiry. Activity is written at most every 30 seconds, not on every key press. |
+| `App.xaml.cs` | Closes sessions left by a crash at startup; ends the session on exit | APP-006: a sign-in never survives a restart. |
+
+**AdminTool** (`src/TrigunAeroOS.AdminTool`, new): a console tool, `reset-admin-password <username>`. The password is read at a hidden prompt so it never lands in shell history or the process list. It uses the same configuration and data folder as the app.
+
+**Tests** (235 in total, up from 141)
+
+| Project | Covers |
+|---|---|
+| `Domain.Tests` (+40) | The **whole role matrix written out by hand**, one row per permission, and a check that the table covers every permission; password policy; lockout timing; credential and session rules |
+| `Infrastructure.Tests` (+47) | **RFC 9106 test vector**; salts differ; wrong and tampered hashes fail; malformed or abusive hashes refused; rehash detection; credential and session storage; schema refuses bad rows; and end-to-end flows over a real database: first run (including two at once), sign in and out, unknown user looks like a wrong password, lockout and expiry, forced password change, refusals for four role and permission pairs (audited), role change applies immediately, idle lock and unlock, absolute timeout, deactivation ends sessions, administrators cannot remove themselves, duplicate usernames, crash leftovers closed, recovery needs elevation, audit history, and **no password in any audit row or stored hash** |
+| `Application.Tests` (+5) | Timeout bounds |
+| `Architecture.Tests` (+2) | Argon2 library must not leak out of Infrastructure; the hasher stays internal behind its interface |
+
+**Docs:** ADR-0009 (new, Proposed). ADR-0006 item 9 now points to it. DATABASE.md describes schema version 2. LICENSES.md lists Konscious Argon2 and Blake2 (both MIT, checked in the package metadata). README and ARCHITECTURE describe sign-in and recovery.
+
+### Verification
+
+- Linux: Release build of all 10 projects with 0 warnings and 0 errors; `dotnet format --severity warn --verify-no-changes` clean; 235 of 235 tests passed.
+- Windows CI: see the PR checks.
+- Not verified: the WPF pages and the elevated recovery tool have not been run on a real Windows desktop here. The logic behind them is covered by the service tests.
+
+### Deviations from the blueprint
+
+- Blueprint 8.2 lists `users.password_hash`. I put it in a separate `user_credentials` table so profile reads never load hashes.
+- The Analyst role has the same permissions as Viewer until analysis features exist.
+- Windows single sign-on and multi-factor authentication are not included; neither is required by the blueprint.
+
+### Open items
+
+- The owner to confirm the role matrix and the recovery method (ADR-0009, decision card in the project thread).
+- Next: Phase 4 (core functionality), after the owner's go-ahead.
+
+---
+
+## Entry 4: Open-source readiness
+
+**Date:** 2026-12-04 · **Asked for:** "I want to make it open source"
+
+### Approach
+
+Making a repository public cannot be undone in practice (copies spread at once), and the licence decides what others may do with the code. So I reviewed what would be published, recommended a licence, and asked the owner to choose. No LICENSE file is added until they do, and making the repository public stays the owner's own step in GitHub settings.
+
+### What I checked
+
+- **Secrets and personal data:** none in the repository or its history. `.env` is ignored and only `.env.example` (no real values) is committed. Commits are authored with a no-reply address.
+- **Third-party material:** every dependency is MIT or Apache-2.0 (LICENSES.md), and all are compatible with any of the licences offered.
+- **Blueprint:** the specification document lives in the project files, not the repository, and discusses another vendor's product in detail. It should stay out of the public repository. The repository only names that product in the "independently designed, nothing copied" guardrails.
+- **Export control:** UAV ground-control software can fall under export-control rules in some countries. I suggested the owner check this before publishing. I cannot give legal advice on it.
+
+### Recommendation
+
+Apache-2.0: permissive like MIT, but with an explicit patent licence and a clear contribution clause, which suits a project that may attract companies. MIT, GPL-3.0 and MPL-2.0 were offered as alternatives.
+
+### Rules for future dependencies
+
+Keep everything compatible with a permissive licence: FFmpeg only as an LGPL build loaded as separate DLLs (a GPL build would force GPL on the whole program); GDAL native drivers need a per-build licence check; avoid GPL-only packages.
+
+### Open items
+
+- The owner's licence choice. Then: add `LICENSE`, update LICENSES.md and ADR-0006 item 10, and add a short CONTRIBUTING note.

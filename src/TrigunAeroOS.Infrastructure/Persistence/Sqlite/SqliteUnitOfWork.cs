@@ -24,6 +24,8 @@ internal sealed class SqliteUnitOfWork : IUnitOfWork
         Missions = new SqliteMissionRepository(connection, transaction);
         FlightSessions = new SqliteFlightSessionRepository(connection, transaction);
         AuditEvents = new SqliteAuditEventRepository(connection, transaction);
+        Credentials = new SqliteUserCredentialRepository(connection, transaction);
+        Sessions = new SqliteUserSessionRepository(connection, transaction);
     }
 
     public IUserRepository Users { get; }
@@ -35,6 +37,10 @@ internal sealed class SqliteUnitOfWork : IUnitOfWork
     public IFlightSessionRepository FlightSessions { get; }
 
     public IAuditEventRepository AuditEvents { get; }
+
+    public IUserCredentialRepository Credentials { get; }
+
+    public IUserSessionRepository Sessions { get; }
 
     public static async Task<SqliteUnitOfWork> BeginAsync(SqliteConnectionFactory factory, CancellationToken cancellationToken)
     {

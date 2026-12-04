@@ -41,6 +41,21 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
             failures.Add($"{AppSettings.SectionName}:{nameof(AppSettings.LogRetentionDays)} must be between 1 and {MaxLogRetentionDays}.");
         }
 
+        var security = options.Security ?? new SecuritySettings();
+        if (security.IdleTimeoutMinutes is < SecuritySettings.MinIdleMinutes or > SecuritySettings.MaxIdleMinutes)
+        {
+            failures.Add($"{AppSettings.SectionName}:Security:IdleTimeoutMinutes must be between {SecuritySettings.MinIdleMinutes} and {SecuritySettings.MaxIdleMinutes}.");
+        }
+
+        if (security.AbsoluteSessionHours is < SecuritySettings.MinAbsoluteHours or > SecuritySettings.MaxAbsoluteHours)
+        {
+            failures.Add($"{AppSettings.SectionName}:Security:AbsoluteSessionHours must be between {SecuritySettings.MinAbsoluteHours} and {SecuritySettings.MaxAbsoluteHours}.");
+        }
+        else if (security.IdleTimeoutMinutes > security.AbsoluteSessionHours * 60)
+        {
+            failures.Add($"{AppSettings.SectionName}:Security:IdleTimeoutMinutes must not exceed the absolute session length.");
+        }
+
         if (options.Simulator.Enabled && string.IsNullOrWhiteSpace(options.Simulator.Profile))
         {
             failures.Add($"{AppSettings.SectionName}:Simulator:Profile is required when the simulator is enabled.");

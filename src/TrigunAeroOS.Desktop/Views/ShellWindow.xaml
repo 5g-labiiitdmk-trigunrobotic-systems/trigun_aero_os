@@ -4,27 +4,149 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:TrigunAeroOS.Desktop.ViewModels"
+        xmlns:pages="clr-namespace:TrigunAeroOS.Desktop.ViewModels.Pages"
+        xmlns:b="clr-namespace:TrigunAeroOS.Desktop.Behaviors"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
         Title="{Binding Title}"
-        Width="640" Height="400"
+        Width="760" Height="560"
         WindowStartupLocation="CenterScreen">
     <!--
         Minimal functional shell for engineering tests only. Layout, colors, typography and
         navigation wait for the separate UI/UX specification (blueprint section 21).
+        Each page is a plain stack of labelled fields; no styling is applied on purpose.
     -->
-    <StackPanel Margin="16">
-        <TextBlock Text="{Binding Title}" FontSize="20" Margin="0,0,0,12" />
-        <TextBlock>
-            <Run Text="Version: " /><Run Text="{Binding Version, Mode=OneWay}" />
-        </TextBlock>
-        <TextBlock>
-            <Run Text="Environment: " /><Run Text="{Binding EnvironmentName, Mode=OneWay}" />
-        </TextBlock>
-        <TextBlock>
-            <Run Text="Runtime: " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
-        </TextBlock>
-        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap"
-                   Text="Engineering build. No vehicle connection or control features are present." />
-    </StackPanel>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <DataTemplate DataType="{x:Type pages:FirstRunViewModel}">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+                <TextBlock Text="First-run setup: create the administrator account" FontWeight="Bold" Margin="0,0,0,8" />
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="There are no user accounts yet. This account can create the others. Passwords need at least 12 characters." />
+                <Label Content="_Username" Target="{Binding ElementName=FirstUser}" />
+                <TextBox x:Name="FirstUser" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                <Label Content="_Display name" Target="{Binding ElementName=FirstName}" />
+                <TextBox x:Name="FirstName" Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" />
+                <Label Content="_Password" Target="{Binding ElementName=FirstPw}" />
+                <PasswordBox x:Name="FirstPw" b:PasswordBoxAssistant.BoundPassword="{Binding Password}" />
+                <Label Content="_Confirm password" Target="{Binding ElementName=FirstPw2}" />
+                <PasswordBox x:Name="FirstPw2" b:PasswordBoxAssistant.BoundPassword="{Binding ConfirmPassword}" />
+                <Button Content="Create administrator" Command="{Binding CreateCommand}" IsDefault="True" Margin="0,12,0,0" />
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type pages:SignInViewModel}">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+                <TextBlock Text="Sign in" FontWeight="Bold" Margin="0,0,0,8" />
+                <Label Content="_Username" Target="{Binding ElementName=SignUser}" />
+                <TextBox x:Name="SignUser" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                <Label Content="_Password" Target="{Binding ElementName=SignPw}" />
+                <PasswordBox x:Name="SignPw" b:PasswordBoxAssistant.BoundPassword="{Binding Password}" />
+                <Button Content="Sign in" Command="{Binding SignInCommand}" IsDefault="True" Margin="0,12,0,0" />
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type pages:ChangePasswordViewModel}">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Heading}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,8" />
+                <Label Content="C_urrent password" Target="{Binding ElementName=OldPw}" />
+                <PasswordBox x:Name="OldPw" b:PasswordBoxAssistant.BoundPassword="{Binding CurrentPassword}" />
+                <Label Content="_New password (at least 12 characters)" Target="{Binding ElementName=NewPw}" />
+                <PasswordBox x:Name="NewPw" b:PasswordBoxAssistant.BoundPassword="{Binding NewPassword}" />
+                <Label Content="_Confirm new password" Target="{Binding ElementName=NewPw2}" />
+                <PasswordBox x:Name="NewPw2" b:PasswordBoxAssistant.BoundPassword="{Binding ConfirmPassword}" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Change password" Command="{Binding ChangeCommand}" IsDefault="True" Margin="0,0,8,0" />
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" Margin="0,0,8,0"
+                            Visibility="{Binding IsOptional, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Sign out" Command="{Binding SignOutCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type pages:LockViewModel}">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding LockedFor}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,8" />
+                <Label Content="_Password" Target="{Binding ElementName=LockPw}" />
+                <PasswordBox x:Name="LockPw" b:PasswordBoxAssistant.BoundPassword="{Binding Password}" />
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Unlock" Command="{Binding UnlockCommand}" IsDefault="True" Margin="0,0,8,0" />
+                    <Button Content="Sign out" Command="{Binding SignOutCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type pages:HomeViewModel}">
+            <StackPanel>
+                <TextBlock Text="{Binding SignedInAs}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,8" />
+                <TextBlock Text="This role allows:" />
+                <ItemsControl ItemsSource="{Binding Permissions}" Margin="12,0,0,8" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Manage users" Command="{Binding ManageUsersCommand}" Margin="0,0,8,0"
+                            Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Change password" Command="{Binding ChangePasswordCommand}" Margin="0,0,8,0" />
+                    <Button Content="Lock" Command="{Binding LockCommand}" Margin="0,0,8,0" />
+                    <Button Content="Sign out" Command="{Binding SignOutCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type pages:UsersViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <Button Content="Back" Command="{Binding BackCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Width="260" Margin="12,0,0,0">
+                    <TextBlock Text="Selected user" FontWeight="Bold" />
+                    <Label Content="_Role" Target="{Binding ElementName=RoleBox}" />
+                    <ComboBox x:Name="RoleBox" ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole}" IsEnabled="{Binding HasSelection}" />
+                    <Button Content="Apply role" Command="{Binding ApplyRoleCommand}" IsEnabled="{Binding HasSelection}" Margin="0,4,0,0" />
+                    <Button Content="Deactivate" Command="{Binding DeactivateCommand}" IsEnabled="{Binding HasSelection}" Margin="0,4,0,0" />
+                    <Button Content="Reactivate" Command="{Binding ReactivateCommand}" IsEnabled="{Binding HasSelection}" Margin="0,4,0,0" />
+                    <Label Content="_Temporary password" Target="{Binding ElementName=TempPw}" />
+                    <PasswordBox x:Name="TempPw" b:PasswordBoxAssistant.BoundPassword="{Binding TemporaryPassword}" />
+                    <Button Content="Reset selected user's password" Command="{Binding ResetPasswordCommand}" IsEnabled="{Binding HasSelection}" Margin="0,4,0,0" />
+
+                    <TextBlock Text="New user (uses the temporary password above)" FontWeight="Bold" TextWrapping="Wrap" Margin="0,16,0,0" />
+                    <Label Content="_Username" Target="{Binding ElementName=NewUser}" />
+                    <TextBox x:Name="NewUser" Text="{Binding NewUsername, UpdateSourceTrigger=PropertyChanged}" />
+                    <Label Content="_Display name" Target="{Binding ElementName=NewName}" />
+                    <TextBox x:Name="NewName" Text="{Binding NewDisplayName, UpdateSourceTrigger=PropertyChanged}" />
+                    <Label Content="R_ole" Target="{Binding ElementName=NewRoleBox}" />
+                    <ComboBox x:Name="NewRoleBox" ItemsSource="{Binding Roles}" SelectedItem="{Binding NewRole}" />
+                    <Button Content="Create user" Command="{Binding CreateCommand}" Margin="0,4,0,0" />
+                </StackPanel>
+                <DataGrid ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" AutoGenerateColumns="False"
+                          IsReadOnly="True" SelectionMode="Single" AutomationProperties.Name="Users">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Username" Binding="{Binding Username}" />
+                        <DataGridTextColumn Header="Display name" Binding="{Binding DisplayName}" />
+                        <DataGridTextColumn Header="Role" Binding="{Binding Role}" />
+                        <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <TextBlock>
+                <Run Text="Version: " /><Run Text="{Binding Version, Mode=OneWay}" />
+                <Run Text="  Environment: " /><Run Text="{Binding EnvironmentName, Mode=OneWay}" />
+                <Run Text="  Runtime: " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
+            </TextBlock>
+            <TextBlock TextWrapping="Wrap"
+                       Text="Engineering build. No vehicle connection or control features are present." />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="20" Margin="0,0,0,12" />
+        <ContentControl Content="{Binding CurrentPage}" Focusable="False" />
+    </DockPanel>
 </Window>

@@ -3,11 +3,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TrigunAeroOS.Application.Abstractions.Persistence;
+using TrigunAeroOS.Application.Abstractions.Security;
 using TrigunAeroOS.Application.Diagnostics;
 using TrigunAeroOS.Application.Settings;
 using TrigunAeroOS.Infrastructure.Diagnostics;
 using TrigunAeroOS.Infrastructure.FileStorage;
 using TrigunAeroOS.Infrastructure.Persistence.Sqlite;
+using TrigunAeroOS.Infrastructure.Security;
 
 namespace TrigunAeroOS.Infrastructure;
 
@@ -33,6 +35,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton(sp => new SqliteConnectionFactory(sp.GetRequiredService<AppDataPaths>().DatabaseFile));
         services.AddSingleton<IUnitOfWorkFactory, SqliteUnitOfWorkFactory>();
         services.AddSingleton<IDatabaseMaintenance, SqliteDatabaseMaintenance>();
+        services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
+        services.AddSingleton<IOperatingSystemAdministrator, WindowsOperatingSystemAdministrator>();
 
         return services;
     }
