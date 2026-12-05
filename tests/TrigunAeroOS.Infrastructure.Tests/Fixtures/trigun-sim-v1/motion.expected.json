@@ -1,0 +1,10 @@
+[
+  {
+    "kind": "sample",
+    "sequence": 4,
+    "groundSpeed": 12.34,
+    "heading": 270.5,
+    "roll": -15.2,
+    "pitch": 3.75
+  }
+]

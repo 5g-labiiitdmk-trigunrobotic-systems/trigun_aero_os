@@ -11,5 +11,6 @@
 | [0007](0007-data-location-and-retention.md) | Data location and retention | Accepted |
 | [0008](0008-local-persistence-design.md) | Local persistence design | Accepted |
 | [0009](0009-authentication-and-authorization.md) | Local sign-in, roles and administrator recovery | **Proposed, awaiting owner** |
+| [0010](0010-core-functionality-design.md) | Core functionality without a chosen vehicle protocol | **Proposed, awaiting owner** |
 
 Copy [`template.md`](template.md) for a new record. Number sequentially and never reuse a number; supersede instead of editing an accepted decision.

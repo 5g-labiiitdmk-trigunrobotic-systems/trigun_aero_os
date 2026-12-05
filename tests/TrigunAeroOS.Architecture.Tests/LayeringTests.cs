@@ -56,6 +56,8 @@ public sealed class LayeringTests
     [InlineData("System.IO.Ports")]
     [InlineData("Serilog")]
     [InlineData("Konscious.Security.Cryptography.Argon2")]
+    [InlineData("NetTopologySuite")]
+    [InlineData("NetTopologySuite.IO.GeoJSON4STJ")]
     public void Core_layers_do_not_reference_ui_storage_or_transport_libraries(string forbidden)
     {
         foreach (var assembly in new[] { Domain, Contracts, ApplicationLayer })
@@ -71,5 +73,28 @@ public sealed class LayeringTests
         var hasher = Infrastructure.GetType("TrigunAeroOS.Infrastructure.Security.Argon2idPasswordHasher", throwOnError: true)!;
         Assert.False(hasher.IsPublic);
         Assert.Contains(typeof(TrigunAeroOS.Application.Abstractions.Security.IPasswordHasher), hasher.GetInterfaces());
+    }
+
+    [Fact]
+    public void Telemetry_transports_are_receive_only()
+    {
+        // Blueprint 11.2 and the Phase 4 guardrail: no code path may send anything to a vehicle.
+        var transport = typeof(TrigunAeroOS.Application.Abstractions.Telemetry.ITelemetryTransport);
+        var members = transport.GetMethods().Select(m => m.Name).Concat(transport.GetProperties().Select(p => p.Name)).Order(StringComparer.Ordinal);
+        Assert.Equal(["Description", "OpenAsync", "ReadAsync", "get_Description"], members);
+        Assert.Equal([typeof(IAsyncDisposable)], transport.GetInterfaces());
+    }
+
+    [Fact]
+    public void No_type_in_any_layer_offers_a_write_or_send_to_a_vehicle()
+    {
+        var suspicious = new[] { "Send", "Write", "Command", "Arm", "Takeoff", "Upload" };
+        var transportTypes = Infrastructure.GetTypes()
+            .Where(t => t.Namespace?.StartsWith("TrigunAeroOS.Infrastructure.Telemetry", StringComparison.Ordinal) == true);
+        foreach (var type in transportTypes.Where(t => typeof(TrigunAeroOS.Application.Abstractions.Telemetry.ITelemetryTransport).IsAssignableFrom(t)))
+        {
+            var methods = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(m => m.Name);
+            Assert.DoesNotContain(methods, m => suspicious.Any(s => m.StartsWith(s, StringComparison.Ordinal)));
+        }
     }
 }

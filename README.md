@@ -2,7 +2,7 @@
 
 Trigun AeroOS is an independently designed, offline-first Windows Ground Control Station (GCS) for authorised UAV operators and engineering teams. It is built in C# on .NET 10 with a WPF desktop shell, as a modular monolith.
 
-> **Status: Phase 3 (sign-in and permissions).** The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1; the domain model, local SQLite storage, backup/restore, crash recovery and logging from Phase 2; and local accounts with Argon2id passwords, roles and permissions, session timeouts, lockout and an audit trail from Phase 3. There is no vehicle connection, telemetry or flight-control feature yet. Flight-control commands are out of scope until a separate safety specification is approved.
+> **Status: Phase 4 (core functionality).** The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1; the domain model, local SQLite storage, backup/restore, crash recovery and logging from Phase 2; local accounts, roles, permissions and an audit trail from Phase 3; and from Phase 4 a receive-only telemetry pipeline fed by a built-in simulator and replay files, vehicle profiles with documented limits, mission validation and import/export, and GeoJSON map import. No real vehicle or protocol is supported yet (see [COMPATIBILITY.md](docs/COMPATIBILITY.md)), and there is no UI for the Phase 4 features until Phase 6. Flight-control commands are out of scope until a separate safety specification is approved.
 >
 > Why each change was made is recorded in [`CLAUDE_LOG.md`](CLAUDE_LOG.md).
 

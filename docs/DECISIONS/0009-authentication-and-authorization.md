@@ -53,9 +53,11 @@ enforcement point. Refusals are audited.
 
 | Permission | Viewer | Analyst | Planner | Operator | Administrator |
 |---|---|---|---|---|---|
-| View vehicles, missions, flight sessions | yes | yes | yes | yes | yes |
+| View vehicles, missions, flight sessions, map layers | yes | yes | yes | yes | yes |
 | Edit and archive missions | | | yes | | yes |
+| Import map layers (Phase 4) | | | yes | | yes |
 | Record flight sessions | | | | yes | yes |
+| Connect telemetry sources: simulator and replay (Phase 4) | | | | yes | yes |
 | Manage vehicles | | | | | yes |
 | View audit log, manage users, back up and restore | | | | | yes |
 

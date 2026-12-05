@@ -1,0 +1,10 @@
+[
+  {
+    "kind": "sample",
+    "sequence": 65535
+  },
+  {
+    "kind": "sample",
+    "sequence": 0
+  }
+]

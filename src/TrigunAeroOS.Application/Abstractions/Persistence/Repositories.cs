@@ -1,6 +1,8 @@
 using TrigunAeroOS.Domain.Audit;
 using TrigunAeroOS.Domain.FlightSessions;
+using TrigunAeroOS.Domain.Maps;
 using TrigunAeroOS.Domain.Missions;
+using TrigunAeroOS.Domain.Missions.Validation;
 using TrigunAeroOS.Domain.Security;
 using TrigunAeroOS.Domain.Users;
 using TrigunAeroOS.Domain.Vehicles;
@@ -58,6 +60,24 @@ public interface IVehicleProfileRepository
     Task<VehicleProfile?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<VehicleProfile>> ListAsync(PageRequest page, CancellationToken cancellationToken);
+}
+
+/// <summary>Stores mission validation results. Readiness is derived from the latest result (MIS-008).</summary>
+public interface IMissionValidationRepository
+{
+    Task AddAsync(MissionValidationResult result, Guid validatedByUserId, CancellationToken cancellationToken);
+
+    Task<MissionValidationResult?> GetLatestAsync(Guid missionId, CancellationToken cancellationToken);
+}
+
+/// <summary>Stores imported map layer metadata (GIS-004).</summary>
+public interface IMapLayerRepository
+{
+    Task AddAsync(MapLayer layer, CancellationToken cancellationToken);
+
+    Task<MapLayer?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MapLayer>> ListAsync(PageRequest page, CancellationToken cancellationToken);
 }
 
 /// <summary>Summary row for mission lists, without loading waypoints.</summary>
