@@ -1,0 +1,36 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using TrigunAeroOS.Application.Audit;
+using TrigunAeroOS.Application.FlightLogs;
+using TrigunAeroOS.Application.Maintenance;
+using TrigunAeroOS.Application.Security;
+using TrigunAeroOS.Application.Settings;
+using TrigunAeroOS.Application.Users;
+
+namespace TrigunAeroOS.Application;
+
+/// <summary>Registers application-layer services.</summary>
+public static class ApplicationServiceCollectionExtensions
+{
+    public static IServiceCollection AddTrigunApplication(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddOptions<AppSettings>().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AppSettings>, AppSettingsValidator>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<FlightSessionRecoveryService>();
+
+        services.AddSingleton<SessionContext>();
+        services.AddSingleton<ISessionContext>(sp => sp.GetRequiredService<SessionContext>());
+        services.AddSingleton<AuthorizationService>();
+        services.AddSingleton<AuthenticationService>();
+        services.AddSingleton<FirstRunSetupService>();
+        services.AddSingleton<UserAdministrationService>();
+        services.AddSingleton<AuditQueryService>();
+        services.AddSingleton<DatabaseAdministrationService>();
+        services.AddSingleton<AdministratorRecoveryService>();
+
+        return services;
+    }
+}

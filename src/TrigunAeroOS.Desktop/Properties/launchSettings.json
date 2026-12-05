@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "TrigunAeroOS (Development)": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "APP_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

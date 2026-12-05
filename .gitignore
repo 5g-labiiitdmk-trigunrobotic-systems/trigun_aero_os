@@ -1,0 +1,45 @@
+# --- Secrets and local configuration (blueprint 10.1) ---
+.env
+.env.*
+!.env.example
+secrets/
+certificates/private/
+*.pfx
+*.p12
+*.key
+*.pem
+*.snk
+# Public certificates or test fixtures that must be committed need an explicit, reviewed !exception here.
+
+# --- Local data produced by development runs ---
+data/
+*.db
+*.db-shm
+*.db-wal
+logs/
+*.log
+
+# --- .NET build output ---
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+*.trx
+coverage*/
+*.coverage
+*.coveragexml
+
+# --- IDEs and tools ---
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+# --- OS ---
+Thumbs.db
+desktop.ini
+.DS_Store

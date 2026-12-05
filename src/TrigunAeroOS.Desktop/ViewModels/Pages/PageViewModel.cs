@@ -1,0 +1,77 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
+using TrigunAeroOS.Application.Abstractions.Persistence;
+using TrigunAeroOS.Application.Security;
+using TrigunAeroOS.Domain.Common;
+
+namespace TrigunAeroOS.Desktop.ViewModels.Pages;
+
+/// <summary>Common state for the shell's pages: a busy flag and one message line.</summary>
+public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger) : ObservableObject
+{
+    protected ShellViewModel Shell { get; } = shell;
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string? Message { get; set; }
+
+    /// <summary>
+    /// Runs an action, turning expected failures into a message. A refused permission because the
+    /// session ended sends the user back to sign-in.
+    /// </summary>
+    protected async Task RunAsync(Func<Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        Message = null;
+        try
+        {
+            await action().ConfigureAwait(true);
+        }
+        catch (AuthorizationDeniedException ex) when (ex.Reason is DenialReason.NotSignedIn or DenialReason.SessionExpired or DenialReason.AccountDisabled)
+        {
+            Shell.ShowSignIn("Your session has ended. Please sign in again.");
+        }
+        catch (AuthorizationDeniedException ex) when (ex.Reason == DenialReason.SessionLocked)
+        {
+            Shell.ShowLock();
+        }
+        catch (AuthorizationDeniedException ex)
+        {
+            Message = ex.Message;
+        }
+        catch (DomainValidationException ex)
+        {
+            Message = ex.Message;
+        }
+        catch (PersistenceException ex) when (ex.Kind == PersistenceErrorKind.Duplicate)
+        {
+            Message = "That name is already in use.";
+        }
+        catch (PersistenceException ex)
+        {
+            DesktopLog.OperationFailed(logger, ex, GetType().Name);
+            Message = "The database could not complete the request. Details are in the log.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}
+
+internal static partial class DesktopLog
+{
+    [LoggerMessage(EventId = 2001, Level = LogLevel.Error, Message = "A desktop operation failed on {Page}")]
+    public static partial void OperationFailed(ILogger logger, Exception exception, string page);
+
+    [LoggerMessage(EventId = 2002, Level = LogLevel.Warning, Message = "Background session check failed")]
+    public static partial void SessionCheckFailed(ILogger logger, Exception exception);
+}

@@ -1,0 +1,7 @@
+<Application x:Class="TrigunAeroOS.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <!-- No visual styling: the UI/UX specification is deferred (blueprint section 21). -->
+    <Application.Resources />
+</Application>
