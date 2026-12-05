@@ -22,6 +22,9 @@ public sealed class RolePermissionTests
         { Permission.ManageUsers,          false, false, false, false, true },
         { Permission.BackupDatabase,       false, false, false, false, true },
         { Permission.RestoreDatabase,      false, false, false, false, true },
+        { Permission.ConnectTelemetrySources, false, false, false, true, true },
+        { Permission.ViewMapLayers,        true,  true,  true,  true,  true },
+        { Permission.ManageMapLayers,      false, false, true,  false, true },
     };
 
     [Theory]

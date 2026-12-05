@@ -2,14 +2,18 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using TrigunAeroOS.Application.Abstractions.Gis;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.Abstractions.Security;
+using TrigunAeroOS.Application.Abstractions.Telemetry;
 using TrigunAeroOS.Application.Diagnostics;
 using TrigunAeroOS.Application.Settings;
 using TrigunAeroOS.Infrastructure.Diagnostics;
 using TrigunAeroOS.Infrastructure.FileStorage;
+using TrigunAeroOS.Infrastructure.Gis;
 using TrigunAeroOS.Infrastructure.Persistence.Sqlite;
 using TrigunAeroOS.Infrastructure.Security;
+using TrigunAeroOS.Infrastructure.Telemetry;
 
 namespace TrigunAeroOS.Infrastructure;
 
@@ -37,6 +41,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IDatabaseMaintenance, SqliteDatabaseMaintenance>();
         services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
         services.AddSingleton<IOperatingSystemAdministrator, WindowsOperatingSystemAdministrator>();
+        services.AddSingleton<ITelemetryChannelFactory, TelemetryChannelFactory>();
+        services.AddSingleton<IGisFileInspector, GeoJsonFileInspector>();
+        services.AddSingleton<IMapFileStore, MapFileStore>();
 
         return services;
     }

@@ -58,6 +58,16 @@ flowchart BT
 
 See [ADR-0009](DECISIONS/0009-authentication-and-authorization.md).
 
+**Phase 4**
+
+- **Telemetry pipeline** (`Application/Telemetry`, `Application/Abstractions/Telemetry`): receive-only `ITelemetryTransport`, `ITelemetryDecoder` parser boundary, `TelemetryConnectionManager` with an explicit connection state machine, backoff with jitter, read timeouts and bounded subscriber queues, `TelemetryState` with per-field validity and monotonic-clock freshness, and `TelemetryDiagnostics` counters.
+- **Simulator and replay** (`Infrastructure/Telemetry`): the project's own [trigun-sim/1](formats/trigun-sim-v1.md) decoder, a simulator with a fault-injection mode, and a `.tsim` replay transport confined to the `Flights` folder.
+- **Vehicles and missions** (`Domain/Vehicles`, `Domain/Missions/Validation`, `Application/Missions`): documented `VehicleLimits`, layered `MissionValidator`, stored validation history, readiness derived from a content fingerprint, and the [mission-v1](formats/mission-v1.md) file format.
+- **GIS** (`Infrastructure/Gis`, `Application/Maps`): GeoJSON inspection and import with NetTopologySuite; other formats recognised and refused.
+- **Storage**: migration `0003_core_data.sql`.
+
+See [ADR-0010](DECISIONS/0010-core-functionality-design.md) and [COMPATIBILITY.md](COMPATIBILITY.md).
+
 ## What comes next
 
-Phase 4 (core functionality, blueprint section 19) starts only after owner approval.
+Phase 5 (advanced functionality, blueprint section 19) starts only after owner approval.

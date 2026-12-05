@@ -26,6 +26,12 @@ public sealed class AppSettings
     /// <summary>Session timing.</summary>
     public SecuritySettings Security { get; set; } = new();
 
+    /// <summary>Telemetry pipeline and transports.</summary>
+    public TelemetrySettings Telemetry { get; set; } = new();
+
+    /// <summary>Map import limits.</summary>
+    public GisSettings Gis { get; set; } = new();
+
     /// <summary>Simulator settings for development and automated tests. No real vehicle is involved.</summary>
     public SimulatorSettings Simulator { get; set; } = new();
 }

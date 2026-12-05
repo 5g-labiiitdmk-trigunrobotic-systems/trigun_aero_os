@@ -11,9 +11,9 @@ Trigun AeroOS keeps its structured data in one local SQLite file. Design decisio
 
 Backups go to `Backups\` next to `Data\`, named `trigun-aeroos-<UTC time>-<reason>.db`.
 
-## Schema (version 2)
+## Schema (version 3)
 
-Created by [`0001_initial_schema.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0001_initial_schema.sql) and [`0002_identity.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0002_identity.sql) (Phase 3, sign-in).
+Created by [`0001_initial_schema.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0001_initial_schema.sql), [`0002_identity.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0002_identity.sql) (Phase 3, sign-in) and [`0003_core_data.sql`](../src/TrigunAeroOS.Infrastructure/Persistence/Migrations/0003_core_data.sql) (Phase 4, core data).
 
 ```mermaid
 erDiagram
@@ -25,6 +25,8 @@ erDiagram
     VEHICLES ||--o{ MISSIONS : "targeted by"
     VEHICLES ||--o{ FLIGHT_SESSIONS : records
     MISSIONS ||--o{ WAYPOINTS : contains
+    MISSIONS ||--o{ MISSION_VALIDATIONS : "checked by"
+    USERS ||--o{ MAP_LAYERS : imports
 ```
 
 | Table | Purpose | Key rules |
@@ -32,9 +34,11 @@ erDiagram
 | `users` | Local accounts | Username unique ignoring case; role from a fixed list |
 | `user_credentials` | One Argon2id password hash per user, plus failed-attempt count and lockout end | Hash must be an encoded PHC string (starts with `$`), never plain text; kept apart from `users` so profile reads never load hashes |
 | `user_sessions` | Sign-in sessions | Idle timeout and absolute expiry fixed at start; end time and end reason set together; partial index on open sessions |
-| `vehicles` | Vehicle profiles | Name and type required |
+| `vehicles` | Vehicle profiles, with optional documented limits (Phase 4) | Name and type required. Limits are nullable with no defaults; a limit needs `limits_source`, and a max altitude needs its altitude reference |
 | `missions` | Mission records | Owner must exist; status `Draft` or `Archived` |
 | `waypoints` | Ordered mission points | Primary key `(mission_id, sequence_number)`; latitude/longitude ranges; altitude present only with a reference |
+| `mission_validations` | Every validation run (MIS-007) | Issues as JSON; `is_valid` must equal `error_count = 0`; the content hash and rule-set version decide whether a mission is still ready |
+| `map_layers` | Imported GIS files (metadata; the file is a copy in `Maps\`) | Stored file name has no path separators and is unique; SHA-256 kept to detect tampering; bounds within WGS 84 ranges |
 | `flight_sessions` | Recording sessions | Status from the session state machine; end not before start |
 | `audit_events` | Append-only audit trail | Triggers refuse `UPDATE` and `DELETE`; details must be valid JSON up to 8 KB |
 | `schema_migrations` | Applied migrations | Version, name, SHA-256 checksum, time |

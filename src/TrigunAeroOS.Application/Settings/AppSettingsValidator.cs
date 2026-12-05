@@ -60,10 +60,73 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
         {
             failures.Add($"{AppSettings.SectionName}:Simulator:Profile is required when the simulator is enabled.");
         }
+        else if (options.Simulator.Enabled && !SimulatorScenarios.All.Contains(options.Simulator.Profile, StringComparer.OrdinalIgnoreCase))
+        {
+            failures.Add($"{AppSettings.SectionName}:Simulator:Profile must be one of: {string.Join(", ", SimulatorScenarios.All)}.");
+        }
+
+        ValidateTelemetry(options.Telemetry ?? new TelemetrySettings(), failures);
+
+        var gis = options.Gis ?? new GisSettings();
+        if (gis.MaxImportMegabytes is < 1 or > GisSettings.MaxAllowedImportMegabytes)
+        {
+            failures.Add($"{AppSettings.SectionName}:Gis:MaxImportMegabytes must be between 1 and {GisSettings.MaxAllowedImportMegabytes}.");
+        }
+
+        if (gis.MaxFeatures is < 1 or > 10_000_000)
+        {
+            failures.Add($"{AppSettings.SectionName}:Gis:MaxFeatures must be between 1 and 10000000.");
+        }
 
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void ValidateTelemetry(TelemetrySettings telemetry, List<string> failures)
+    {
+        const string prefix = AppSettings.SectionName + ":Telemetry:";
+        var known = new[] { "Simulator", "Replay" };
+        foreach (var transport in telemetry.AllowedTransports ?? [])
+        {
+            if (!known.Contains(transport, StringComparer.OrdinalIgnoreCase))
+            {
+                failures.Add($"{prefix}AllowedTransports may only list Simulator and Replay in this build.");
+                break;
+            }
+        }
+
+        if (telemetry.StaleAfterMilliseconds is < TelemetrySettings.MinStaleMilliseconds or > TelemetrySettings.MaxStaleMilliseconds)
+        {
+            failures.Add($"{prefix}StaleAfterMilliseconds must be between {TelemetrySettings.MinStaleMilliseconds} and {TelemetrySettings.MaxStaleMilliseconds}.");
+        }
+
+        foreach (var (field, value) in telemetry.StaleAfterMillisecondsByField ?? [])
+        {
+            if (!Enum.GetNames<Domain.Telemetry.TelemetryField>().Contains(field, StringComparer.Ordinal))
+            {
+                failures.Add($"{prefix}StaleAfterMillisecondsByField contains an unknown field name.");
+            }
+            else if (value is < TelemetrySettings.MinStaleMilliseconds or > TelemetrySettings.MaxStaleMilliseconds)
+            {
+                failures.Add($"{prefix}StaleAfterMillisecondsByField:{field} must be between {TelemetrySettings.MinStaleMilliseconds} and {TelemetrySettings.MaxStaleMilliseconds}.");
+            }
+        }
+
+        if (telemetry.ReadTimeoutMilliseconds is < 100 or > 60_000)
+        {
+            failures.Add($"{prefix}ReadTimeoutMilliseconds must be between 100 and 60000.");
+        }
+
+        if (telemetry.MaxReconnectAttempts is < 0 or > 100)
+        {
+            failures.Add($"{prefix}MaxReconnectAttempts must be between 0 and 100.");
+        }
+
+        if (telemetry.SubscriberQueueCapacity is < 16 or > 1_000_000)
+        {
+            failures.Add($"{prefix}SubscriberQueueCapacity must be between 16 and 1000000.");
+        }
     }
 
     private static bool IsWellFormedPath(string path) =>

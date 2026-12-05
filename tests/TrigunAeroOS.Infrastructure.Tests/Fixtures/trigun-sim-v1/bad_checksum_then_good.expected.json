@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "problem",
+    "problem": "BadChecksum"
+  },
+  {
+    "kind": "problem",
+    "problem": "SkippedBytes"
+  },
+  {
+    "kind": "sample",
+    "sequence": 8
+  }
+]

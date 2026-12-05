@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "sample",
+    "sequence": 6,
+    "allMissing": true
+  },
+  {
+    "kind": "sample",
+    "sequence": 7,
+    "allMissing": true
+  }
+]

@@ -21,4 +21,9 @@ public enum Permission
     ManageUsers,
     BackupDatabase,
     RestoreDatabase,
+
+    /// <summary>Open a telemetry source (simulator or replay in this build). Receive-only: no command path exists.</summary>
+    ConnectTelemetrySources,
+    ViewMapLayers,
+    ManageMapLayers,
 }

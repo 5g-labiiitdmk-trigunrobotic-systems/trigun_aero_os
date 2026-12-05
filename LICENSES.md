@@ -12,7 +12,7 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | Microsoft.Extensions.Hosting | 10.0.15 | MIT | Desktop | Generic host, DI, logging |
 | Microsoft.Extensions.Configuration (+ .Json) | 10.0.15 | MIT | Infrastructure | Layered configuration |
 | Microsoft.Extensions.Options (+ .ConfigurationExtensions) | 10.0.15 | MIT | Application, Infrastructure | Settings binding and validation |
-| Microsoft.Extensions.Logging.Abstractions | 10.0.15 | MIT | Infrastructure | Logging interfaces |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.15 | MIT | Application, Infrastructure | Logging interfaces |
 | Microsoft.Data.Sqlite | 10.0.15 | MIT | Infrastructure | SQLite ADO.NET provider |
 | SQLitePCLRaw.bundle_e_sqlite3 (+ core, lib, provider) | 2.1.13 (transitive) | Apache-2.0 | Infrastructure | Ships the native `e_sqlite3` library. SQLite itself is public domain. |
 | Serilog | 4.4.2 | Apache-2.0 | Infrastructure | Structured logging |
@@ -21,6 +21,9 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | Serilog.Extensions.Hosting | 10.0.0 | Apache-2.0 | Desktop, AdminTool | Connects Serilog to the generic host |
 | Konscious.Security.Cryptography.Argon2 | 1.3.1 | MIT | Infrastructure | Argon2id password hashing (ADR-0009). Pure managed code, no native binary. Verified against the RFC 9106 test vector. |
 | Konscious.Security.Cryptography.Blake2 | 1.1.1 (transitive) | MIT | Infrastructure | BLAKE2b, used inside Argon2 |
+| NetTopologySuite | 2.6.0 | BSD-3-Clause | Infrastructure | Geometry model and validity checks for GIS import (ADR-0010). Managed code only. Keep its copyright notice in the installer's third-party notices. |
+| NetTopologySuite.IO.GeoJSON4STJ | 4.0.0 | BSD-3-Clause | Infrastructure | GeoJSON reader on System.Text.Json |
+| NetTopologySuite.Features | 2.1.0 (transitive) | BSD-3-Clause | Infrastructure | Feature and attribute types used by the GeoJSON reader |
 
 ## Test-only dependencies (not redistributed)
 
@@ -30,14 +33,14 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | xunit | 2.9.3 | Apache-2.0 |
 | xunit.runner.visualstudio | 3.1.5 | Apache-2.0 |
 | coverlet.collector | 10.1.1 | MIT |
+| Microsoft.Extensions.TimeProvider.Testing | 10.11.1 | MIT |
 
 ## Planned dependencies needing review before use
 
 | Dependency | Phase | Concern |
 |---|---|---|
-| NetTopologySuite | 4 | BSD-3-Clause / EDL. |
-| GDAL/OGR | 4 | MIT/X core, but native builds pull in drivers with other licenses (some GPL/LGPL). Needs a build-specific review. |
-| Mapsui | 4 | MIT. Tile sources have their own terms of use. |
+| GDAL/OGR | later | MIT/X core, but native builds pull in drivers with other licenses (some GPL/LGPL). Needs a build-specific review. |
+| Mapsui | 6 | MIT. Tile sources have their own terms of use. |
 | FFmpeg | 5 | LGPL or GPL depending on build flags; codec patents. Legal review required before shipping. |
 | FlaUI | 6 | MIT. |
 | BenchmarkDotNet | 8 | MIT. |

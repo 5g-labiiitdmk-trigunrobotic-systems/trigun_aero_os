@@ -17,6 +17,10 @@ public interface IUnitOfWork : IAsyncDisposable
 
     IMissionRepository Missions { get; }
 
+    IMissionValidationRepository MissionValidations { get; }
+
+    IMapLayerRepository MapLayers { get; }
+
     IFlightSessionRepository FlightSessions { get; }
 
     IAuditEventRepository AuditEvents { get; }

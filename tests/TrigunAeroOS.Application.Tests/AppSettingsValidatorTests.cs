@@ -125,4 +125,49 @@ public sealed class AppSettingsValidatorTests
         Assert.Equal(15, security.IdleTimeoutMinutes);
         Assert.Equal(12, security.AbsoluteSessionHours);
     }
+
+    [Theory]
+    [InlineData("Serial")]
+    [InlineData("Udp")]
+    [InlineData("Tcp")]
+    public void Only_simulator_and_replay_transports_can_be_allowed(string transport)
+    {
+        var settings = new AppSettings();
+        settings.Telemetry.AllowedTransports = ["Simulator", transport];
+
+        var result = _validator.Validate(null, settings);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("AllowedTransports", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Telemetry_and_gis_limits_are_range_checked()
+    {
+        var settings = new AppSettings();
+        settings.Telemetry.StaleAfterMilliseconds = 10;
+        settings.Telemetry.StaleAfterMillisecondsByField["99"] = 1_000;
+        settings.Telemetry.ReadTimeoutMilliseconds = 0;
+        settings.Telemetry.MaxReconnectAttempts = -1;
+        settings.Telemetry.SubscriberQueueCapacity = 1;
+        settings.Gis.MaxImportMegabytes = 0;
+        settings.Gis.MaxFeatures = 0;
+
+        var failures = _validator.Validate(null, settings).Failures!.ToList();
+
+        foreach (var key in new[] { "StaleAfterMilliseconds", "unknown field name", "ReadTimeoutMilliseconds", "MaxReconnectAttempts", "SubscriberQueueCapacity", "MaxImportMegabytes", "MaxFeatures" })
+        {
+            Assert.Contains(failures, f => f.Contains(key, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void Simulator_profile_must_be_a_known_scenario()
+    {
+        var settings = new AppSettings();
+        settings.Simulator.Enabled = true;
+        settings.Simulator.Profile = "RealDrone";
+
+        Assert.Contains(_validator.Validate(null, settings).Failures!, f => f.Contains("SampleVehicle", StringComparison.Ordinal));
+    }
 }
