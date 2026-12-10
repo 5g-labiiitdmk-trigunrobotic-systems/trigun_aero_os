@@ -105,6 +105,64 @@ public sealed class AuthenticationService(
         return new SignInResult(SignInOutcome.Succeeded, principal, credential.MustChangePassword);
     }
 
+    /// <summary>Username of the account the application opens as when sign-in is automatic.</summary>
+    public const string LocalAdministratorUsername = "local-admin";
+
+    /// <summary>
+    /// Opens a session without a password, when settings choose <see cref="SignInMode.Automatic"/>.
+    /// It uses the <see cref="LocalAdministratorUsername"/> account, or on an empty database creates
+    /// it with a random password that is never shown or stored anywhere else, so nobody can sign in
+    /// as it with a password. If other accounts exist but that one does not, the oldest active
+    /// administrator is used. The session and its start are audited like any other sign-in.
+    /// </summary>
+    public async Task<SignInResult> SignInAutomaticallyAsync(CancellationToken cancellationToken)
+    {
+        var security = settings.Value.Security ?? new SecuritySettings();
+        if (security.SignInMode != SignInMode.Automatic)
+        {
+            throw new AuthorizationDeniedException(DenialReason.RuleViolation, null, "Automatic sign-in is switched off in settings.");
+        }
+
+        var now = timeProvider.GetUtcNow();
+        await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken).ConfigureAwait(false);
+        var user = await uow.Users.GetByUsernameAsync(LocalAdministratorUsername, cancellationToken).ConfigureAwait(false);
+        if (user is null && await uow.Users.CountAsync(cancellationToken).ConfigureAwait(false) == 0)
+        {
+            user = User.Create(Guid.NewGuid(), LocalAdministratorUsername, "Local administrator", UserRole.Administrator, now);
+            var unusablePassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            await uow.Users.AddAsync(user, cancellationToken).ConfigureAwait(false);
+            await uow.Credentials.AddAsync(UserCredential.Create(user.Id, passwordHasher.Hash(unusablePassword), mustChangePassword: false, now), cancellationToken).ConfigureAwait(false);
+            await AuditAsync(uow, user.Id, SecurityEventTypes.LocalAdministratorCreated, now, cancellationToken).ConfigureAwait(false);
+        }
+        else if (user is null)
+        {
+            var users = await uow.Users.ListAsync(new PageRequest(0, PageRequest.MaxPageSize), cancellationToken).ConfigureAwait(false);
+            user = users.Where(u => u.IsActive && u.Role == UserRole.Administrator).OrderBy(u => u.CreatedAtUtc).FirstOrDefault();
+        }
+
+        if (user is null || !user.IsActive || user.Role != UserRole.Administrator)
+        {
+            await AuditAsync(uow, user?.Id, SecurityEventTypes.SignInFailed, now, cancellationToken, ("reason", "no_local_administrator"), ("mode", "automatic")).ConfigureAwait(false);
+            await uow.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new SignInResult(SignInOutcome.AccountDisabled);
+        }
+
+        await EndCurrentSessionAsync(uow, SessionEndReason.SignedOut, now, cancellationToken).ConfigureAwait(false);
+        var session = UserSession.Start(
+            Guid.NewGuid(),
+            user.Id,
+            TimeSpan.FromMinutes(security.IdleTimeoutMinutes),
+            TimeSpan.FromHours(security.AbsoluteSessionHours),
+            now);
+        await uow.Sessions.AddAsync(session, cancellationToken).ConfigureAwait(false);
+        await AuditAsync(uow, user.Id, SecurityEventTypes.SignedIn, now, cancellationToken, ("sessionId", session.Id), ("mode", "automatic")).ConfigureAwait(false);
+        await uow.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        var principal = new SessionPrincipal(session.Id, user.Id, user.Username, user.DisplayName, user.Role);
+        sessionContext.Set(principal);
+        return new SignInResult(SignInOutcome.Succeeded, principal);
+    }
+
     public async Task SignOutAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();

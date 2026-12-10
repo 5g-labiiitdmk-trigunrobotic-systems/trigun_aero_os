@@ -8,6 +8,7 @@ namespace TrigunAeroOS.Application.Security;
 public static class SecurityEventTypes
 {
     public const string SignedIn = "auth.signed_in";
+    public const string LocalAdministratorCreated = "setup.local_administrator_created";
     public const string SignInFailed = "auth.sign_in_failed";
     public const string SignInBlocked = "auth.sign_in_blocked";
     public const string LockedOut = "auth.locked_out";

@@ -32,9 +32,9 @@ internal sealed class FakeOperatingSystem : IOperatingSystemAdministrator
 /// </summary>
 internal sealed class Desk
 {
-    public Desk(TestDatabase db, ManualClock clock, IPasswordHasher hasher, FakeOperatingSystem os)
+    public Desk(TestDatabase db, ManualClock clock, IPasswordHasher hasher, FakeOperatingSystem os, AppSettings? appSettings = null)
     {
-        var settings = Options.Create(new AppSettings());
+        var settings = Options.Create(appSettings ?? new AppSettings());
         Session = new SessionContext();
         Authorization = new AuthorizationService(db.UnitOfWork, Session, clock);
         Authentication = new AuthenticationService(db.UnitOfWork, hasher, Session, Authorization, settings, clock);
@@ -95,7 +95,7 @@ internal sealed class SecurityHarness : IAsyncDisposable
         return harness;
     }
 
-    public Desk NewDesk() => new(Db, Clock, Hasher, Os);
+    public Desk NewDesk(AppSettings? settings = null) => new(Db, Clock, Hasher, Os, settings);
 
     public async Task SignInAdminAsync() =>
         Assert.True((await Desk.Authentication.SignInAsync(AdminName, AdminPassword, CancellationToken.None)).Succeeded);

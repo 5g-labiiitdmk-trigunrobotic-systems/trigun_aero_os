@@ -56,6 +56,11 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
             failures.Add($"{AppSettings.SectionName}:Security:IdleTimeoutMinutes must not exceed the absolute session length.");
         }
 
+        if (!Enum.IsDefined(security.SignInMode))
+        {
+            failures.Add($"{AppSettings.SectionName}:Security:SignInMode must be Password or Automatic.");
+        }
+
         if (options.Simulator.Enabled && string.IsNullOrWhiteSpace(options.Simulator.Profile))
         {
             failures.Add($"{AppSettings.SectionName}:Simulator:Profile is required when the simulator is enabled.");
