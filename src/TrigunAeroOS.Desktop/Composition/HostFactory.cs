@@ -61,7 +61,9 @@ internal static class HostFactory
 
         builder.Configuration.AddConfiguration(configuration);
         builder.Services.AddSerilog(logger, dispose: true);
-        builder.Services.AddSingleton(instanceLock);
+        // Registered through a factory and resolved once below, so disposing the host releases
+        // the lock (the container only disposes what it created).
+        builder.Services.AddSingleton(_ => instanceLock);
 
         builder.Services
             .AddTrigunApplication()
@@ -71,6 +73,8 @@ internal static class HostFactory
         builder.Services.AddSingleton<ShellViewModel>();
         builder.Services.AddSingleton<ShellWindow>();
 
-        return builder.Build();
+        var host = builder.Build();
+        _ = host.Services.GetRequiredService<DataFolderLock>();
+        return host;
     }
 }

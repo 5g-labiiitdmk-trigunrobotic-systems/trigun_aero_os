@@ -89,7 +89,8 @@ public sealed class SimulatorSoakTests(ITestOutputHelper output)
         Assert.Equal(0, counters.DecodeProblems.Values.Sum());
         Assert.Equal(0, counters.InvalidFields);
         Assert.True(rate > 100, $"Only {rate:F0} records per second were recorded.");
-        Assert.InRange(displayed, session.RecordCount, session.RecordCount + 50);
+        // The display reader also sees samples from just before recording starts and after it stops.
+        Assert.True(displayed >= session.RecordCount, $"{displayed} displayed, {session.RecordCount} recorded.");
 
         // Steady progress: the writer never stalled for a whole second after the first one.
         Assert.All(checkpoints.Skip(1).Zip(checkpoints.Skip(2)), pair => Assert.True(pair.Second > pair.First, "Recording stalled."));

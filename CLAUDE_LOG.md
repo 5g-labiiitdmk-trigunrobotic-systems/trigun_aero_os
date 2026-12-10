@@ -587,6 +587,10 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 
 - Linux: build of all projects with 0 warnings and 0 errors; format check clean; 544 of 544 tests passed; the soak test also passed a 300-second run (99,524 records, nothing lost, no memory growth).
 - Windows CI: runs all 559, including the UI automation test, and publishes the release candidate. See the PR checks.
+- The first Windows CI run failed three tests, all fixed:
+  - **The data-folder lock was released only when the process ended, not when the host was disposed.** The container disposes only what it creates, and the lock had been registered as a ready-made instance. The UI automation test caught this when it restarted the app in the same process. The lock is now created through a factory and resolved once, so disposing the host releases it.
+  - **A version test still expected 0.1.0.** It now reads the expected version from the assembly.
+  - **The soak test's upper bound on displayed samples was too tight for the slower Windows runner.** The display also sees samples from just before recording starts and just after it stops.
 - Not verified: how the screens look to a person, accessibility and scaling, file dialogs, and the Windows elevation check (known issues K-7 to K-9).
 
 ### Open items

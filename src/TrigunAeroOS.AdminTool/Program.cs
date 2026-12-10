@@ -90,11 +90,15 @@ internal static class Program
         // "Close Trigun AeroOS first" is enforced, not just advised.
         var instanceLock = DataFolderLock.Acquire(paths);
         var services = new ServiceCollection();
-        services.AddSingleton(instanceLock);
+        services.AddSingleton(_ => instanceLock);
         services.AddSerilog(TrigunLogging.CreateLogger(paths, configuration, settings.LogRetentionDays, environment.ToString()), dispose: true);
         services.AddTrigunApplication()
             .AddTrigunInfrastructure(configuration, environment, typeof(Program).Assembly, workingDirectory);
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+
+        // Resolved once so disposing the provider releases the lock.
+        _ = provider.GetRequiredService<DataFolderLock>();
+        return provider;
     }
 
     private static string ReadHidden(string prompt)
