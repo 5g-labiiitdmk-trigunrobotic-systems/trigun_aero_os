@@ -87,7 +87,7 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
         SelectedMission ??= Missions.FirstOrDefault();
     });
 
-    partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunAsync(async () =>
+    partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunWhenFreeAsync(async () =>
     {
         if (value is null)
         {

@@ -58,7 +58,7 @@ public sealed partial class DataMediaViewModel(ShellViewModel shell) : PageViewM
 
     public override Task LoadAsync() => RunAsync(ReloadAsync);
 
-    partial void OnSelectedSessionChanged(SessionRow? value) => _ = RunAsync(async () =>
+    partial void OnSelectedSessionChanged(SessionRow? value) => _ = RunWhenFreeAsync(async () =>
     {
         Media.Clear();
         if (value is null)

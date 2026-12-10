@@ -26,11 +26,33 @@ public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger
     [ObservableProperty]
     public partial string? Message { get; set; }
 
+    private Func<Task>? _pending;
+
+    /// <summary>
+    /// For work that follows a selection: if the page is busy (often because the selection was
+    /// set by the work in progress, such as picking the first item after loading), it runs as
+    /// soon as that work finishes instead of being skipped. Only the latest request is kept.
+    /// Before Phase 7 such work was silently skipped (defect D-4).
+    /// </summary>
+    protected Task RunWhenFreeAsync(Func<Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (IsBusy)
+        {
+            _pending = action;
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(action);
+    }
+
     /// <summary>
     /// Runs an action, turning expected failures into a message. A refused permission because the
     /// session ended sends the user back to sign-in.
     /// </summary>
-    protected async Task RunAsync(Func<Task> action)
+    protected Task RunAsync(Func<Task> action) => RunCoreAsync(action, clearMessage: true);
+
+    private async Task RunCoreAsync(Func<Task> action, bool clearMessage)
     {
         ArgumentNullException.ThrowIfNull(action);
         if (IsBusy)
@@ -39,7 +61,11 @@ public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger
         }
 
         IsBusy = true;
-        Message = null;
+        if (clearMessage)
+        {
+            Message = null;
+        }
+
         try
         {
             await action().ConfigureAwait(true);
@@ -86,6 +112,13 @@ public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger
         finally
         {
             IsBusy = false;
+        }
+
+        // Follow-up work queued while busy keeps the message of the work that queued it.
+        if (_pending is { } next)
+        {
+            _pending = null;
+            await RunCoreAsync(next, clearMessage: false).ConfigureAwait(true);
         }
     }
 }

@@ -96,7 +96,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
 
     public override Task LoadAsync() => RunAsync(ReloadAsync);
 
-    partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunAsync(LoadMissionAsync);
+    partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunWhenFreeAsync(LoadMissionAsync);
 
     [RelayCommand]
     private Task CreateAsync() => RunAsync(async () =>
