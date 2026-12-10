@@ -33,6 +33,23 @@ internal static class HostFactory
 
         var paths = AppDataPaths.FromSettings(settings, environment, workingDirectory);
         paths.EnsureCreated();
+
+        // One copy at a time: a second copy would treat the first one's live recording and
+        // sign-in as left over from a crash. Throws ApplicationAlreadyRunningException.
+        var instanceLock = DataFolderLock.Acquire(paths);
+        try
+        {
+            return Build(configuration, environment, settings, paths, settingsDirectory, workingDirectory, instanceLock);
+        }
+        catch
+        {
+            instanceLock.Dispose();
+            throw;
+        }
+    }
+
+    private static IHost Build(IConfigurationRoot configuration, AppEnvironment environment, AppSettings settings, AppDataPaths paths, string settingsDirectory, string workingDirectory, DataFolderLock instanceLock)
+    {
         var logger = TrigunLogging.CreateLogger(paths, configuration, settings.LogRetentionDays, environment.ToString());
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -44,6 +61,7 @@ internal static class HostFactory
 
         builder.Configuration.AddConfiguration(configuration);
         builder.Services.AddSerilog(logger, dispose: true);
+        builder.Services.AddSingleton(instanceLock);
 
         builder.Services
             .AddTrigunApplication()

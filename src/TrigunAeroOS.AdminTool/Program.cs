@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Serilog;
 using TrigunAeroOS.Application;
+using TrigunAeroOS.Application.Abstractions.Files;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.Security;
 using TrigunAeroOS.Application.Settings;
@@ -55,6 +56,11 @@ internal static class Program
             Console.WriteLine("Done. Sign in with the temporary password; you will be asked to choose a new one.");
             return 0;
         }
+        catch (ApplicationAlreadyRunningException)
+        {
+            await Console.Error.WriteLineAsync("Trigun AeroOS is open on this computer, possibly by another Windows user. Close it first. Nothing was changed.").ConfigureAwait(false);
+            return 4;
+        }
         catch (AuthorizationDeniedException ex)
         {
             await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
@@ -81,7 +87,10 @@ internal static class Program
         var paths = AppDataPaths.FromSettings(settings, environment, workingDirectory);
         paths.EnsureCreated();
 
+        // "Close Trigun AeroOS first" is enforced, not just advised.
+        var instanceLock = DataFolderLock.Acquire(paths);
         var services = new ServiceCollection();
+        services.AddSingleton(instanceLock);
         services.AddSerilog(TrigunLogging.CreateLogger(paths, configuration, settings.LogRetentionDays, environment.ToString()), dispose: true);
         services.AddTrigunApplication()
             .AddTrigunInfrastructure(configuration, environment, typeof(Program).Assembly, workingDirectory);

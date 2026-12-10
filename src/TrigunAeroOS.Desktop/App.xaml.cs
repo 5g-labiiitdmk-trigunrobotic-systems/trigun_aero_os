@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using TrigunAeroOS.Application.Abstractions.Files;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.FlightLogs;
 using TrigunAeroOS.Application.Security;
@@ -39,6 +40,11 @@ public partial class App
                 // A sign-in never survives a restart: sessions left open by a crash are closed (APP-006).
                 await services.GetRequiredService<AuthenticationService>().CloseOrphanedSessionsAsync(CancellationToken.None).ConfigureAwait(false);
             }).ConfigureAwait(true);
+        }
+        catch (ApplicationAlreadyRunningException ex)
+        {
+            FailStartup(ex.Message);
+            return;
         }
         catch (OptionsValidationException ex)
         {
