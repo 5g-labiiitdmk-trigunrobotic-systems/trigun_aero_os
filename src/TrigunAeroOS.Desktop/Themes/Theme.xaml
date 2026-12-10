@@ -152,6 +152,7 @@
 
     <!-- Side menu entry: a list box item that looks like the mockup's navigation buttons. -->
     <Style x:Key="NavItem" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         <Setter Property="Padding" Value="14,10" />
         <Setter Property="Margin" Value="0,2" />
         <Setter Property="Cursor" Value="Hand" />

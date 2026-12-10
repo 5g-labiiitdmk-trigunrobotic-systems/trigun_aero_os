@@ -9,15 +9,25 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
         Title="{Binding Title}"
-        Width="760" Height="560"
-        WindowStartupLocation="CenterScreen">
+        Width="1440" Height="900" MinWidth="1100" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBrush}">
     <!--
-        Minimal functional shell for engineering tests only. Layout, colors, typography and
-        navigation wait for the separate UI/UX specification (blueprint section 21).
-        Each page is a plain stack of labelled fields; no styling is applied on purpose.
+        Layout from the owner's mockup of 2026-12-10: header with status pills, side menu,
+        page area and a status bar. Pages are drawn by the templates in PageTemplates.xaml.
+        The sign-in screens below are only used when Security:SignInMode is Password.
     -->
     <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="PageTemplates.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+        <DataTemplate DataType="{x:Type pages:NoticeViewModel}">
+            <Border Style="{StaticResource Card}" MaxWidth="560" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14" />
+            </Border>
+        </DataTemplate>
 
         <DataTemplate DataType="{x:Type pages:FirstRunViewModel}">
             <StackPanel MaxWidth="360" HorizontalAlignment="Left">
@@ -81,22 +91,6 @@
             </StackPanel>
         </DataTemplate>
 
-        <DataTemplate DataType="{x:Type pages:HomeViewModel}">
-            <StackPanel>
-                <TextBlock Text="{Binding SignedInAs}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,8" />
-                <TextBlock Text="This role allows:" />
-                <ItemsControl ItemsSource="{Binding Permissions}" Margin="12,0,0,8" />
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="Manage users" Command="{Binding ManageUsersCommand}" Margin="0,0,8,0"
-                            Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVisibility}}" />
-                    <Button Content="Change password" Command="{Binding ChangePasswordCommand}" Margin="0,0,8,0" />
-                    <Button Content="Lock" Command="{Binding LockCommand}" Margin="0,0,8,0" />
-                    <Button Content="Sign out" Command="{Binding SignOutCommand}" />
-                </StackPanel>
-                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
-            </StackPanel>
-        </DataTemplate>
-
         <DataTemplate DataType="{x:Type pages:UsersViewModel}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Bottom">
@@ -134,19 +128,109 @@
                 </DataGrid>
             </DockPanel>
         </DataTemplate>
+        </ResourceDictionary>
     </Window.Resources>
 
-    <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-            <TextBlock>
-                <Run Text="Version: " /><Run Text="{Binding Version, Mode=OneWay}" />
-                <Run Text="  Environment: " /><Run Text="{Binding EnvironmentName, Mode=OneWay}" />
-                <Run Text="  Runtime: " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap"
-                       Text="Engineering build. No vehicle connection or control features are present." />
-        </StackPanel>
-        <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="20" Margin="0,0,0,12" />
-        <ContentControl Content="{Binding CurrentPage}" Focusable="False" />
+    <DockPanel>
+        <!-- Header -->
+        <Border DockPanel.Dock="Top" Padding="20,12" Background="{StaticResource CardBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE709;" FontSize="30" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontSize="20" FontWeight="Bold">
+                            <Run Text="Trigun " /><Run Text="AeroOS" Foreground="{StaticResource AccentBrush}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Muted}" Text="UAV Ground Control Station" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Version, StringFormat=v{0}}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                            Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
+                    <Border Style="{StaticResource Pill}" ToolTip="{Binding Live.OverallText}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="10" Height="10" Fill="{Binding Live.Overall, Converter={StaticResource ToneToBrush}}" Margin="0,0,8,0" />
+                            <TextBlock Text="GCS Online" FontWeight="SemiBold" Foreground="{Binding Live.Overall, Converter={StaticResource ToneToBrush}}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Pill}" DataContext="{Binding Live.Link}" ToolTip="{Binding Label}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE701;" Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Value}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Pill}" DataContext="{Binding Live.Gps}" ToolTip="{Binding Label}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE707;" Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Value, StringFormat=GPS {0}}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Pill}" DataContext="{Binding Live.Battery}" ToolTip="{Binding Label}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE83F;" Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Value}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Pill}" ToolTip="{Binding WarningsText}" AutomationProperties.Name="Warnings">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xEA8F;" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding WarningCount}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Pill}" Background="{StaticResource AccentSoftBrush}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding UserText}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Padding="20,6" Background="{StaticResource CardBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}">
+                    <Run Text="{Binding EnvironmentName, Mode=OneWay}" /><Run Text=" · .NET " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
+                    <Ellipse Width="8" Height="8" Fill="{Binding Live.Link.Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Live.VehicleState}" Margin="0,0,20,0" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Live.Recording.Value, StringFormat=Recording: {0}}" Margin="0,0,20,0" />
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Live.StorageText, StringFormat=Storage: {0}}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Side menu -->
+        <Border DockPanel.Dock="Left" Width="240" Padding="12,16"
+                Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource Pill}" HorizontalAlignment="Center"
+                        Background="{Binding Live.Overall, Converter={StaticResource ToneToSoftBrush}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="10" Height="10" Fill="{Binding Live.Overall, Converter={StaticResource ToneToBrush}}" Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding Live.OverallText}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Border>
+                <ListBox ItemsSource="{Binding Navigation}" SelectedItem="{Binding SelectedNavigation}"
+                         ItemContainerStyle="{StaticResource NavItem}" Background="Transparent" BorderThickness="0"
+                         AutomationProperties.Name="Main menu">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:NavItem}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Margin="0,0,12,0" />
+                                <TextBlock Text="{Binding Title}" FontSize="15" Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <ContentControl Content="{Binding CurrentPage}" Focusable="False" Margin="12,12,16,12" />
     </DockPanel>
 </Window>
