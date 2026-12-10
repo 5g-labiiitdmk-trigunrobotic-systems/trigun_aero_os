@@ -11,6 +11,7 @@ internal static class SqliteErrors
     private const int SqliteBusy = 5;
     private const int SqliteLocked = 6;
     private const int SqliteCorrupt = 11;
+    private const int SqliteFull = 13;
     private const int SqliteNotADatabase = 26;
     private const int ConstraintUnique = 2067;
     private const int ConstraintPrimaryKey = 1555;
@@ -50,6 +51,7 @@ internal static class SqliteErrors
             {
                 SqliteBusy or SqliteLocked => PersistenceErrorKind.Busy,
                 SqliteCorrupt or SqliteNotADatabase => PersistenceErrorKind.Corrupt,
+                SqliteFull => PersistenceErrorKind.StorageFull,
                 _ => PersistenceErrorKind.Unknown,
             },
         };

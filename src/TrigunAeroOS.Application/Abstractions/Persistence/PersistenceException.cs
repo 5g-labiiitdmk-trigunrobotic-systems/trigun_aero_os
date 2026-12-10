@@ -19,6 +19,9 @@ public enum PersistenceErrorKind
 
     /// <summary>Stored data failed validation or an integrity check.</summary>
     Corrupt = 5,
+
+    /// <summary>The disk or database is full.</summary>
+    StorageFull = 6,
 }
 
 /// <summary>

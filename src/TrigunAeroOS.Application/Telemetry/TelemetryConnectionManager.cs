@@ -13,11 +13,25 @@ using TrigunAeroOS.Domain.Telemetry;
 namespace TrigunAeroOS.Application.Telemetry;
 
 /// <summary>A live feed of accepted samples. Dispose to stop receiving.</summary>
-public sealed class TelemetrySubscription(ChannelReader<TelemetrySample> reader, Action unsubscribe) : IDisposable
+public sealed class TelemetrySubscription : IDisposable
 {
-    public ChannelReader<TelemetrySample> Reader { get; } = reader;
+    private readonly Action _unsubscribe;
+    private long _dropped;
 
-    public void Dispose() => unsubscribe();
+    internal TelemetrySubscription(Func<TelemetrySubscription, (ChannelReader<TelemetrySample> Reader, Action Unsubscribe)> create)
+    {
+        (Reader, _unsubscribe) = create(this);
+    }
+
+    /// <summary>Samples received after validation: rejected fields are already removed and listed in <see cref="TelemetrySample.RejectedFields"/>.</summary>
+    public ChannelReader<TelemetrySample> Reader { get; }
+
+    /// <summary>Samples this subscriber lost because its queue was full.</summary>
+    public long Dropped => Interlocked.Read(ref _dropped);
+
+    public void Dispose() => _unsubscribe();
+
+    internal void CountDrop() => Interlocked.Increment(ref _dropped);
 }
 
 /// <summary>
@@ -162,25 +176,38 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
     }
 
     /// <summary>Receives accepted samples. A slow reader loses the oldest ones, which are counted.</summary>
-    public async Task<TelemetrySubscription> SubscribeAsync(CancellationToken cancellationToken)
-    {
-        await _authorization.RequireAsync(Permission.ViewVehicles, cancellationToken).ConfigureAwait(false);
-        var channel = Channel.CreateBounded<TelemetrySample>(
-            new BoundedChannelOptions(_settings.SubscriberQueueCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true, SingleWriter = true },
-            _ => Diagnostics.SubscriberDrop());
-        lock (_gate)
-        {
-            _subscribers.Add(channel);
-        }
+    public async Task<TelemetrySubscription> SubscribeAsync(CancellationToken cancellationToken) =>
+        await SubscribeAsync(_settings.SubscriberQueueCapacity, cancellationToken).ConfigureAwait(false);
 
-        return new TelemetrySubscription(channel.Reader, () =>
+    /// <summary>Subscribes with a queue of the given size, for consumers such as the recorder that size their own buffer.</summary>
+    public async Task<TelemetrySubscription> SubscribeAsync(int queueCapacity, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(queueCapacity, 1);
+        await _authorization.RequireAsync(Permission.ViewVehicles, cancellationToken).ConfigureAwait(false);
+        return new TelemetrySubscription(subscription =>
         {
+            var channel = Channel.CreateBounded<TelemetrySample>(
+                new BoundedChannelOptions(queueCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true, SingleWriter = true },
+                _ =>
+                {
+                    Diagnostics.SubscriberDrop();
+                    subscription.CountDrop();
+                });
             lock (_gate)
             {
-                _subscribers.Remove(channel);
+                _subscribers.Add(channel);
             }
 
-            channel.Writer.TryComplete();
+            return (channel.Reader, () =>
+            {
+                lock (_gate)
+                {
+                    _subscribers.Remove(channel);
+                }
+
+                channel.Writer.TryComplete();
+            }
+            );
         });
     }
 
@@ -470,6 +497,7 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
         }
 
         Telemetry.Apply(sample, check);
+        var published = sample.WithoutFields(check.InvalidFields.Keys);
 
         Channel<TelemetrySample>[] subscribers;
         lock (_gate)
@@ -479,7 +507,7 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
 
         foreach (var subscriber in subscribers)
         {
-            subscriber.Writer.TryWrite(sample);
+            subscriber.Writer.TryWrite(published);
         }
 
         return check.InvalidFields.Count < sample.PresentFields().Count();

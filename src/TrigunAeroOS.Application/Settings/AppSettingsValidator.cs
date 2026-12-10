@@ -66,6 +66,7 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
         }
 
         ValidateTelemetry(options.Telemetry ?? new TelemetrySettings(), failures);
+        ValidateFlightData(options, failures);
 
         var gis = options.Gis ?? new GisSettings();
         if (gis.MaxImportMegabytes is < 1 or > GisSettings.MaxAllowedImportMegabytes)
@@ -126,6 +127,40 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
         if (telemetry.SubscriberQueueCapacity is < 16 or > 1_000_000)
         {
             failures.Add($"{prefix}SubscriberQueueCapacity must be between 16 and 1000000.");
+        }
+    }
+
+    private static void ValidateFlightData(AppSettings options, List<string> failures)
+    {
+        const string prefix = AppSettings.SectionName + ":";
+        var recording = options.Recording ?? new RecordingSettings();
+        Range(failures, prefix + "Recording:QueueCapacity", recording.QueueCapacity, 64, 1_000_000);
+        Range(failures, prefix + "Recording:BatchSize", recording.BatchSize, 1, 10_000);
+        Range(failures, prefix + "Recording:FlushIntervalMilliseconds", recording.FlushIntervalMilliseconds, 50, 60_000);
+        Range(failures, prefix + "Recording:StopFlushTimeoutSeconds", recording.StopFlushTimeoutSeconds, 1, 300);
+        Range(failures, prefix + "Recording:BusyRetries", recording.BusyRetries, 0, 20);
+        if (recording.BatchSize > recording.QueueCapacity)
+        {
+            failures.Add(prefix + "Recording:BatchSize must not exceed Recording:QueueCapacity.");
+        }
+
+        var video = options.Video ?? new VideoSettings();
+        if ((video.AllowedProviders ?? []).Any(p => !string.Equals(p, "TestPattern", StringComparison.Ordinal)))
+        {
+            failures.Add(prefix + "Video:AllowedProviders may only list TestPattern in this build.");
+        }
+
+        Range(failures, prefix + "Video:FrameQueueCapacity", video.FrameQueueCapacity, 1, 120);
+        Range(failures, prefix + "Video:StallAfterMilliseconds", video.StallAfterMilliseconds, 100, 60_000);
+
+        Range(failures, prefix + "Diagnostics:LowDiskWarningMegabytes", (options.Diagnostics ?? new DiagnosticsSettings()).LowDiskWarningMegabytes, 0, 1_000_000);
+    }
+
+    private static void Range(List<string> failures, string key, int value, int min, int max)
+    {
+        if (value < min || value > max)
+        {
+            failures.Add($"{key} must be between {min} and {max}.");
         }
     }
 

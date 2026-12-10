@@ -28,3 +28,23 @@ No source can send anything to a vehicle. There is no command path in this build
 | GeoJSON declaring another CRS | Refused; reproject to WGS 84 first |
 | GeoTIFF, Shapefile, GeoPackage | Recognised and refused until a GDAL build passes licence review |
 | Map tiles / basemaps | Not yet (map view is Phase 6) |
+
+## Flight data exports (Phase 5)
+
+| Format | Export | Import |
+|---|---|---|
+| [trigun-flight/1](formats/trigun-flight-v1.md) (`.trigun-flight.jsonl`), lossless | Yes | Read back in tests only; no import into the database yet |
+| [Flight CSV v1](formats/flight-csv-v1.md) (`.csv`) | Yes | No |
+| Logs from autopilots or other ground stations | No | No |
+
+Each export has a `.sha256` file that any SHA-256 tool can check.
+
+## Video sources (Phase 5)
+
+| Source | Status | Notes |
+|---|---|---|
+| Built-in test pattern (64×48 greyscale, 25 fps) | Supported (testing) | Used to test frame handling, stalls, decode errors and reconnects |
+| RTSP, UDP/RTP, USB cameras, any codec (H.264, H.265, MJPEG) | **Not supported** | Waits for the owner to choose sources (ADR-0006 item 7) and for a licence review of a decoder |
+| Video recording | **Not supported** | Refused for every provider until an encoder is approved |
+
+Video is receive-only. There is no camera, gimbal or payload control.

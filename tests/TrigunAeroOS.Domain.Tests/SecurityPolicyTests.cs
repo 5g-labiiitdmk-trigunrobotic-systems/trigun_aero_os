@@ -25,6 +25,9 @@ public sealed class RolePermissionTests
         { Permission.ConnectTelemetrySources, false, false, false, true, true },
         { Permission.ViewMapLayers,        true,  true,  true,  true,  true },
         { Permission.ManageMapLayers,      false, false, true,  false, true },
+        { Permission.ExportFlightData,     false, true,  false, true,  true },
+        { Permission.ConnectVideoSources,  false, false, false, true,  true },
+        { Permission.ViewDiagnostics,      false, false, false, true,  true },
     };
 
     [Theory]

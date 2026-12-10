@@ -10,11 +10,19 @@ namespace TrigunAeroOS.Domain.Missions.Validation;
 /// </summary>
 public static class MissionValidator
 {
-    /// <summary>Bump when rules change, so earlier "ready" results stop counting.</summary>
-    public const string RuleSetVersion = "trigun-mission-rules/1";
+    /// <summary>Bump when rules change, so earlier "ready" results stop counting. Version 2 adds geofence checks (Phase 5).</summary>
+    public const string RuleSetVersion = "trigun-mission-rules/2";
 
-    public static MissionValidationResult Validate(Mission mission, VehicleProfile? vehicle, DateTimeOffset nowUtc)
+    public static MissionValidationResult Validate(Mission mission, VehicleProfile? vehicle, DateTimeOffset nowUtc) =>
+        Validate(mission, vehicle, nowUtc, []);
+
+    /// <summary>
+    /// Validates with the mission's geofences included in the fingerprint. Geofence geometry checks
+    /// need a geometry library, so the application layer adds those issues (see MissionService).
+    /// </summary>
+    public static MissionValidationResult Validate(Mission mission, VehicleProfile? vehicle, DateTimeOffset nowUtc, IReadOnlyCollection<Geofences.Geofence> geofences)
     {
+        ArgumentNullException.ThrowIfNull(geofences);
         ArgumentNullException.ThrowIfNull(mission);
         if (vehicle is not null && vehicle.Id != mission.VehicleId)
         {
@@ -79,7 +87,7 @@ public static class MissionValidator
             }
         }
 
-        return new MissionValidationResult(mission.Id, MissionFingerprint.Compute(mission, vehicle), RuleSetVersion, nowUtc, issues);
+        return new MissionValidationResult(mission.Id, MissionFingerprint.Compute(mission, vehicle, geofences), RuleSetVersion, nowUtc, issues);
     }
 
     private static void CheckAgainstLimits(Mission mission, VehicleLimits limits, List<ValidationIssue> issues)

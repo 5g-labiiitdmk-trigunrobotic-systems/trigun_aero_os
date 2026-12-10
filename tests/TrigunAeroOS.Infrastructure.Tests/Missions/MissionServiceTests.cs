@@ -32,7 +32,7 @@ public sealed class MissionServiceTests : IAsyncLifetime
     public async Task DisposeAsync() => await _h.DisposeAsync();
 
     private (MissionService, VehicleService) Services(Desk desk) =>
-        (new MissionService(_h.Db.UnitOfWork, desk.Authorization, _h.Clock), new VehicleService(_h.Db.UnitOfWork, desk.Authorization, _h.Clock));
+        (new MissionService(_h.Db.UnitOfWork, desk.Authorization, new TrigunAeroOS.Infrastructure.Gis.NtsGeometryService(), _h.Clock), new VehicleService(_h.Db.UnitOfWork, desk.Authorization, _h.Clock));
 
     private static Waypoint Wp(double lat, double alt = 50) => new(new GeoCoordinate(lat, 20), alt, AltitudeReference.RelativeToHome, 10);
 

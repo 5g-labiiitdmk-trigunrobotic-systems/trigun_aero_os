@@ -1,15 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using TrigunAeroOS.Application.Audit;
+using TrigunAeroOS.Application.Diagnostics;
 using TrigunAeroOS.Application.FlightLogs;
 using TrigunAeroOS.Application.Maintenance;
 using TrigunAeroOS.Application.Maps;
 using TrigunAeroOS.Application.Missions;
+using TrigunAeroOS.Application.Replay;
 using TrigunAeroOS.Application.Security;
 using TrigunAeroOS.Application.Settings;
 using TrigunAeroOS.Application.Telemetry;
 using TrigunAeroOS.Application.Users;
 using TrigunAeroOS.Application.Vehicles;
+using TrigunAeroOS.Application.Video;
 
 namespace TrigunAeroOS.Application;
 
@@ -39,6 +42,14 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<MissionService>();
         services.AddSingleton<MapLayerService>();
         services.AddSingleton<TelemetryConnectionManager>();
+
+        services.AddSingleton<FlightRecorder>();
+        services.AddSingleton<FlightHistoryService>();
+        services.AddSingleton<FlightExportService>();
+        services.AddSingleton<SessionReplayService>();
+        services.AddSingleton<GeofenceService>();
+        services.AddSingleton<VideoStreamMonitor>();
+        services.AddSingleton<DiagnosticsService>();
 
         return services;
     }

@@ -23,6 +23,12 @@ public interface IUnitOfWork : IAsyncDisposable
 
     IFlightSessionRepository FlightSessions { get; }
 
+    IFlightRecordRepository FlightRecords { get; }
+
+    IGeofenceRepository Geofences { get; }
+
+    IMediaFileRepository MediaFiles { get; }
+
     IAuditEventRepository AuditEvents { get; }
 
     Task CommitAsync(CancellationToken cancellationToken);

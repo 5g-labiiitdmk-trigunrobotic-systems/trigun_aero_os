@@ -50,11 +50,11 @@ public sealed class FlightSessionTests
         var completed = NewSession();
         completed.Complete(T0.AddMinutes(1));
         Assert.Throws<DomainValidationException>(() => completed.MarkInterrupted(T0.AddMinutes(2)));
-        Assert.Throws<DomainValidationException>(() => completed.MarkRecovered());
+        Assert.Throws<DomainValidationException>(() => completed.MarkRecovered(0));
 
         var interrupted = NewSession();
         interrupted.MarkInterrupted(T0.AddMinutes(1));
-        interrupted.MarkRecovered();
+        interrupted.MarkRecovered(0);
         Assert.Equal(FlightSessionStatus.Recovered, interrupted.Status);
         Assert.Throws<DomainValidationException>(() => interrupted.Complete(T0.AddMinutes(2)));
     }

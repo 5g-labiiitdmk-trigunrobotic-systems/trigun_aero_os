@@ -68,6 +68,17 @@ See [ADR-0009](DECISIONS/0009-authentication-and-authorization.md).
 
 See [ADR-0010](DECISIONS/0010-core-functionality-design.md) and [COMPATIBILITY.md](COMPATIBILITY.md).
 
+**Phase 5**
+
+- **Recording** (`Application/FlightLogs`): `FlightRecorder` with its own bounded queue, batched checkpoints, busy retries, a full-disk stop, and fair sharing of the write lock; recovery that marks interrupted sessions `Recovered` or `Corrupt`.
+- **History, export and replay** (`Application/FlightLogs`, `Application/Replay`): history search and SQL summaries; [trigun-flight/1](formats/trigun-flight-v1.md) and [CSV](formats/flight-csv-v1.md) exports with SHA-256 sidecars through `IManagedFileStore`; `SessionReplay` with its own replay clock and no path to a transport.
+- **Geofences** (`Domain/Geofences`, `Application/Missions/GeofenceService`, `Infrastructure/Gis/NtsGeometryService`): shape checks, point location and leg checks feeding mission validation.
+- **Video** (`Application/Video`, `Infrastructure/Video`): receive-only `IVideoProvider`, a test-pattern provider and `VideoStreamMonitor`.
+- **Diagnostics and audit** (`Application/Diagnostics`, `Application/Audit`): one health snapshot with warnings, and filtered audit search.
+- **Storage**: migration `0004_flight_data.sql`.
+
+See [ADR-0011](DECISIONS/0011-flight-data-replay-geofences-video.md).
+
 ## What comes next
 
-Phase 5 (advanced functionality, blueprint section 19) starts only after owner approval.
+Phase 6 (UI, blueprint section 19) starts only after owner approval.

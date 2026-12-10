@@ -58,6 +58,9 @@ enforcement point. Refusals are audited.
 | Import map layers (Phase 4) | | | yes | | yes |
 | Record flight sessions | | | | yes | yes |
 | Connect telemetry sources: simulator and replay (Phase 4) | | | | yes | yes |
+| Export flight data (Phase 5) | | yes | | yes | yes |
+| Connect video sources (Phase 5) | | | | yes | yes |
+| View diagnostics (Phase 5) | | | | yes | yes |
 | Manage vehicles | | | | | yes |
 | View audit log, manage users, back up and restore | | | | | yes |
 

@@ -1,6 +1,8 @@
 using TrigunAeroOS.Domain.Audit;
 using TrigunAeroOS.Domain.FlightSessions;
+using TrigunAeroOS.Domain.Geofences;
 using TrigunAeroOS.Domain.Maps;
+using TrigunAeroOS.Domain.Media;
 using TrigunAeroOS.Domain.Missions;
 using TrigunAeroOS.Domain.Missions.Validation;
 using TrigunAeroOS.Domain.Security;
@@ -109,6 +111,88 @@ public interface IFlightSessionRepository
 
     /// <summary>Most recent first.</summary>
     Task<IReadOnlyList<FlightSession>> ListAsync(PageRequest page, CancellationToken cancellationToken);
+
+    /// <summary>Filtered history, most recent first, with a stable order for paging (blueprint 7.9).</summary>
+    Task<IReadOnlyList<FlightSession>> SearchAsync(FlightSessionQuery query, PageRequest page, CancellationToken cancellationToken);
+}
+
+/// <summary>Position of a record in replay order: sender time when known, else receive time, then index.</summary>
+public readonly record struct ReplayCursor(DateTimeOffset SortTimeUtc, long Index);
+
+/// <summary>What recovery needs to know about a session's stored records.</summary>
+public readonly record struct FlightRecordSequence(long Count, long? MinIndex, long? MaxIndex)
+{
+    /// <summary>True when the indexes run 0 .. Count-1 with no gaps or duplicates.</summary>
+    public bool IsContiguous => Count == 0 ? MinIndex is null : MinIndex == 0 && MaxIndex == Count - 1;
+}
+
+/// <summary>Recorded telemetry (LOG-002, LOG-003). Rows are only ever appended.</summary>
+public interface IFlightRecordRepository
+{
+    Task AppendAsync(IReadOnlyList<FlightRecord> records, CancellationToken cancellationToken);
+
+    /// <summary>Records with <c>Index &gt;= fromIndex</c>, in index order.</summary>
+    Task<IReadOnlyList<FlightRecord>> ReadAsync(Guid sessionId, long fromIndex, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Records after <paramref name="after"/> in replay order (blueprint 7.7 step 3).</summary>
+    Task<IReadOnlyList<FlightRecord>> ReadForReplayAsync(Guid sessionId, ReplayCursor? after, int limit, CancellationToken cancellationToken);
+
+    Task<FlightRecordSequence> GetSequenceAsync(Guid sessionId, CancellationToken cancellationToken);
+
+    Task<FlightSessionSummary> SummarizeAsync(Guid sessionId, CancellationToken cancellationToken);
+}
+
+/// <summary>Mission geofences.</summary>
+public interface IGeofenceRepository
+{
+    Task AddAsync(Geofence geofence, CancellationToken cancellationToken);
+
+    Task UpdateAsync(Geofence geofence, CancellationToken cancellationToken);
+
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Geofence?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Geofence>> ListByMissionAsync(Guid missionId, CancellationToken cancellationToken);
+}
+
+/// <summary>Media metadata linked to flight sessions (VID-004).</summary>
+public interface IMediaFileRepository
+{
+    Task AddAsync(MediaFile media, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MediaFile>> ListBySessionAsync(Guid sessionId, CancellationToken cancellationToken);
+}
+
+/// <summary>Filters for audit searches. Times are a half-open range <c>[FromUtc, ToUtc)</c>.</summary>
+public sealed record AuditQuery(DateTimeOffset FromUtc, DateTimeOffset ToUtc)
+{
+    public const int MaxFilterLength = 64;
+
+    /// <summary>Matches event types starting with this text, for example "flight_session.".</summary>
+    public string? EventTypePrefix { get; init; }
+
+    public Guid? UserId { get; init; }
+
+    public string? EntityType { get; init; }
+
+    public string? EntityId { get; init; }
+
+    public void Validate()
+    {
+        if (ToUtc < FromUtc)
+        {
+            throw new ArgumentException("The end of the time range is before its start.");
+        }
+
+        foreach (var text in new[] { EventTypePrefix, EntityType, EntityId })
+        {
+            if (text is not null && (text.Length > MaxFilterLength || text.Any(char.IsControl)))
+            {
+                throw new ArgumentException($"Audit filters are limited to {MaxFilterLength} printable characters.");
+            }
+        }
+    }
 }
 
 /// <summary>Append-only audit store. There is deliberately no update or delete.</summary>
@@ -118,4 +202,7 @@ public interface IAuditEventRepository
 
     /// <summary>Events with <c>fromUtc &lt;= OccurredAtUtc &lt; toUtc</c>, oldest first.</summary>
     Task<IReadOnlyList<AuditEvent>> ListAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, PageRequest page, CancellationToken cancellationToken);
+
+    /// <summary>Filtered events, oldest first.</summary>
+    Task<IReadOnlyList<AuditEvent>> SearchAsync(AuditQuery query, PageRequest page, CancellationToken cancellationToken);
 }

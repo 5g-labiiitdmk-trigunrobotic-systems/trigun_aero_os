@@ -170,4 +170,53 @@ public sealed class AppSettingsValidatorTests
 
         Assert.Contains(_validator.Validate(null, settings).Failures!, f => f.Contains("SampleVehicle", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("Recording:QueueCapacity")]
+    [InlineData("Recording:BatchSize")]
+    [InlineData("Recording:FlushIntervalMilliseconds")]
+    [InlineData("Recording:StopFlushTimeoutSeconds")]
+    [InlineData("Recording:BusyRetries")]
+    [InlineData("Video:FrameQueueCapacity")]
+    [InlineData("Video:StallAfterMilliseconds")]
+    [InlineData("Diagnostics:LowDiskWarningMegabytes")]
+    public void Flight_data_numbers_out_of_range_fail(string key)
+    {
+        var settings = new AppSettings { DatabasePath = "Data/trigun.db" };
+        switch (key)
+        {
+            case "Recording:QueueCapacity": settings.Recording.QueueCapacity = 10; break;
+            case "Recording:BatchSize": settings.Recording.BatchSize = 0; break;
+            case "Recording:FlushIntervalMilliseconds": settings.Recording.FlushIntervalMilliseconds = 10; break;
+            case "Recording:StopFlushTimeoutSeconds": settings.Recording.StopFlushTimeoutSeconds = 0; break;
+            case "Recording:BusyRetries": settings.Recording.BusyRetries = -1; break;
+            case "Video:FrameQueueCapacity": settings.Video.FrameQueueCapacity = 121; break;
+            case "Video:StallAfterMilliseconds": settings.Video.StallAfterMilliseconds = 99; break;
+            default: settings.Diagnostics.LowDiskWarningMegabytes = -1; break;
+        }
+
+        var result = _validator.Validate(null, settings);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains(key, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_batch_larger_than_the_queue_fails()
+    {
+        var settings = new AppSettings { DatabasePath = "Data/trigun.db" };
+        settings.Recording.QueueCapacity = 100;
+        settings.Recording.BatchSize = 200;
+
+        Assert.Contains(_validator.Validate(null, settings).Failures!, f => f.Contains("must not exceed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_the_test_pattern_video_provider_is_allowed_in_this_build()
+    {
+        var settings = new AppSettings { DatabasePath = "Data/trigun.db" };
+        settings.Video.AllowedProviders = ["TestPattern", "Rtsp"];
+
+        Assert.Contains(_validator.Validate(null, settings).Failures!, f => f.Contains("Video:AllowedProviders", StringComparison.Ordinal));
+    }
 }

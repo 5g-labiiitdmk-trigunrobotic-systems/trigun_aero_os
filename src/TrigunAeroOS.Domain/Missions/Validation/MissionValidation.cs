@@ -47,8 +47,12 @@ public sealed record MissionValidationResult(
 /// </summary>
 public static class MissionFingerprint
 {
-    public static string Compute(Mission mission, Vehicles.VehicleProfile? vehicle)
+    public static string Compute(Mission mission, Vehicles.VehicleProfile? vehicle) => Compute(mission, vehicle, []);
+
+    /// <summary>Includes each geofence's id and version, so editing a geofence withdraws readiness.</summary>
+    public static string Compute(Mission mission, Vehicles.VehicleProfile? vehicle, IEnumerable<Geofences.Geofence> geofences)
     {
+        ArgumentNullException.ThrowIfNull(geofences);
         ArgumentNullException.ThrowIfNull(mission);
         var text = new StringBuilder();
         text.Append("v1|").Append(mission.Id.ToString("D")).Append('|').Append(mission.VehicleId?.ToString("D") ?? "-").Append('|');
@@ -61,6 +65,11 @@ public static class MissionFingerprint
         {
             var l = vehicle.Limits;
             text.Append(CultureInfo.InvariantCulture, $"|limits:{Num(l.MaxAltitudeMeters)},{l.MaxAltitudeReference},{Num(l.MaxSpeedMetersPerSecond)},{l.MaxWaypoints?.ToString(CultureInfo.InvariantCulture) ?? "-"},{string.Join('+', l.SupportedAltitudeReferences)}");
+        }
+
+        foreach (var g in geofences.OrderBy(g => g.Id))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"|geofence:{g.Id:D}@{g.Version}");
         }
 
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));

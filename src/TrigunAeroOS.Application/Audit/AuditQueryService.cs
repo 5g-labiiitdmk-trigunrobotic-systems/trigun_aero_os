@@ -14,4 +14,14 @@ public sealed class AuditQueryService(IUnitOfWorkFactory unitOfWorkFactory, Auth
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken).ConfigureAwait(false);
         return await uow.AuditEvents.ListAsync(fromUtc, toUtc, page, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Filtered audit search: by event-type prefix, user, and entity, within a time range.</summary>
+    public async Task<IReadOnlyList<AuditEvent>> SearchAsync(AuditQuery query, PageRequest page, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        await authorization.RequireAsync(Permission.ViewAuditLog, cancellationToken).ConfigureAwait(false);
+        query.Validate();
+        await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken).ConfigureAwait(false);
+        return await uow.AuditEvents.SearchAsync(query, page, cancellationToken).ConfigureAwait(false);
+    }
 }
