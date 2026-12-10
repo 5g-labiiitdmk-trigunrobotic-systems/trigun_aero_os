@@ -28,6 +28,9 @@ internal sealed class SqliteUnitOfWork : IUnitOfWork
         Sessions = new SqliteUserSessionRepository(connection, transaction);
         MissionValidations = new SqliteMissionValidationRepository(connection, transaction);
         MapLayers = new SqliteMapLayerRepository(connection, transaction);
+        FlightRecords = new SqliteFlightRecordRepository(connection, transaction);
+        Geofences = new SqliteGeofenceRepository(connection, transaction);
+        MediaFiles = new SqliteMediaFileRepository(connection, transaction);
     }
 
     public IUserRepository Users { get; }
@@ -47,6 +50,12 @@ internal sealed class SqliteUnitOfWork : IUnitOfWork
     public IMissionValidationRepository MissionValidations { get; }
 
     public IMapLayerRepository MapLayers { get; }
+
+    public IFlightRecordRepository FlightRecords { get; }
+
+    public IGeofenceRepository Geofences { get; }
+
+    public IMediaFileRepository MediaFiles { get; }
 
     public static async Task<SqliteUnitOfWork> BeginAsync(SqliteConnectionFactory factory, CancellationToken cancellationToken)
     {

@@ -22,6 +22,7 @@ public sealed class AppDataPaths
         Flights = Path.Combine(Root, "Flights");
         Maps = Path.Combine(Root, "Maps");
         Media = Path.Combine(Root, "Media");
+        FlightExports = Path.Combine(Flights, "Exports");
         DatabaseFile = ResolveInsideRoot(databaseRelativePath);
     }
 
@@ -38,6 +39,9 @@ public sealed class AppDataPaths
     public string Maps { get; }
 
     public string Media { get; }
+
+    /// <summary>Exported flight data and checksum files, inside <see cref="Flights"/>.</summary>
+    public string FlightExports { get; }
 
     public string DatabaseFile { get; }
 
@@ -71,7 +75,7 @@ public sealed class AppDataPaths
     /// <summary>Creates the folders if they do not exist. ACLs are applied by the installer (Phase 9).</summary>
     public void EnsureCreated()
     {
-        foreach (var dir in new[] { Root, Data, Logs, Backups, Flights, Maps, Media })
+        foreach (var dir in new[] { Root, Data, Logs, Backups, Flights, FlightExports, Maps, Media })
         {
             Directory.CreateDirectory(dir);
         }

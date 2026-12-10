@@ -15,7 +15,7 @@ public sealed class FlightSessionRecoveryTests
     }
 
     [Fact]
-    public async Task Sessions_left_recording_are_marked_interrupted_with_audit_events()
+    public async Task Sessions_left_recording_are_interrupted_then_checked_and_recovered_with_audit_events()
     {
         await using var db = await TestDatabase.CreateAsync();
         var user = await Seed.UserAsync(db);
@@ -44,15 +44,19 @@ public sealed class FlightSessionRecoveryTests
         Assert.Equal(3, await service.MarkInterruptedSessionsAsync(Ct));
         Assert.Equal(0, await service.MarkInterruptedSessionsAsync(Ct));
 
-        var interrupted = await Seed.ReadAsync(db, u => u.FlightSessions.ListByStatusAsync(FlightSessionStatus.Interrupted, PageRequest.First(), Ct));
-        Assert.Equal(stale.Select(s => s.Id).Order(), interrupted.Select(s => s.Id).Order());
-        Assert.All(interrupted, s => Assert.Equal(now, s.EndedAtUtc));
+        // Phase 5: after being marked Interrupted, each session's records are checked. These have
+        // none, which is a complete (empty) record, so they end up Recovered with the end time set.
+        var recovered = await Seed.ReadAsync(db, u => u.FlightSessions.ListByStatusAsync(FlightSessionStatus.Recovered, PageRequest.First(), Ct));
+        Assert.Equal(stale.Select(s => s.Id).Order(), recovered.Select(s => s.Id).Order());
+        Assert.All(recovered, s => Assert.Equal(now, s.EndedAtUtc));
+        Assert.All(recovered, s => Assert.Equal("application_exit", s.EndReason));
 
         var untouched = await Seed.ReadAsync(db, u => u.FlightSessions.GetByIdAsync(completed.Id, Ct));
         Assert.Equal(FlightSessionStatus.Completed, untouched!.Status);
 
         var audit = await Seed.ReadAsync(db, u => u.AuditEvents.ListAsync(now, now.AddSeconds(1), PageRequest.First(), Ct));
-        Assert.Equal(3, audit.Count);
-        Assert.All(audit, a => Assert.Equal(FlightSessionRecoveryService.InterruptedEventType, a.EventType));
+        Assert.Equal(6, audit.Count);
+        Assert.Equal(3, audit.Count(a => a.EventType == FlightSessionRecoveryService.InterruptedEventType));
+        Assert.Equal(3, audit.Count(a => a.EventType == FlightEventTypes.Recovered));
     }
 }

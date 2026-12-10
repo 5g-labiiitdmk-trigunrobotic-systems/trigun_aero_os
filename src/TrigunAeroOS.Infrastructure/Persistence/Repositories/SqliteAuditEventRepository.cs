@@ -42,20 +42,54 @@ internal sealed class SqliteAuditEventRepository(SqliteConnection connection, Sq
                 .With("$limit", page.Limit)
                 .With("$offset", page.Offset);
 
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            var list = new List<AuditEvent>();
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                list.Add(AuditEvent.Create(
-                    ReadGuid(reader, 0),
-                    ReadNullableGuid(reader, 1),
-                    reader.GetString(2),
-                    ReadNullableString(reader, 3),
-                    ReadNullableString(reader, 4),
-                    ReadTimestamp(reader, 5),
-                    ReadNullableString(reader, 6)));
-            }
-
-            return list;
+            return await ReadAllAsync(command, cancellationToken).ConfigureAwait(false);
         });
+
+    public Task<IReadOnlyList<AuditEvent>> SearchAsync(AuditQuery query, PageRequest page, CancellationToken cancellationToken) =>
+        SqliteErrors.TranslateAsync<IReadOnlyList<AuditEvent>>(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            query.Validate();
+
+            // The prefix is matched with substr, not LIKE, so '%' and '_' in user input are plain text.
+            await using var command = connection.Command(transaction, """
+                SELECT id, user_id, event_type, entity_type, entity_id, occurred_at_utc, details_json
+                FROM audit_events
+                WHERE occurred_at_utc >= $from AND occurred_at_utc < $to
+                  AND ($prefix IS NULL OR substr(event_type, 1, length($prefix)) = $prefix)
+                  AND ($user IS NULL OR user_id = $user)
+                  AND ($entity_type IS NULL OR entity_type = $entity_type)
+                  AND ($entity_id IS NULL OR entity_id = $entity_id)
+                ORDER BY occurred_at_utc, id
+                LIMIT $limit OFFSET $offset;
+                """)
+                .With("$from", ToText(query.FromUtc))
+                .With("$to", ToText(query.ToUtc))
+                .With("$prefix", ToDb(query.EventTypePrefix))
+                .With("$user", ToDb(query.UserId))
+                .With("$entity_type", ToDb(query.EntityType))
+                .With("$entity_id", ToDb(query.EntityId))
+                .With("$limit", page.Limit)
+                .With("$offset", page.Offset);
+            return await ReadAllAsync(command, cancellationToken).ConfigureAwait(false);
+        });
+
+    private static async Task<IReadOnlyList<AuditEvent>> ReadAllAsync(SqliteCommand command, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var list = new List<AuditEvent>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            list.Add(AuditEvent.Create(
+                ReadGuid(reader, 0),
+                ReadNullableGuid(reader, 1),
+                reader.GetString(2),
+                ReadNullableString(reader, 3),
+                ReadNullableString(reader, 4),
+                ReadTimestamp(reader, 5),
+                ReadNullableString(reader, 6)));
+        }
+
+        return list;
+    }
 }

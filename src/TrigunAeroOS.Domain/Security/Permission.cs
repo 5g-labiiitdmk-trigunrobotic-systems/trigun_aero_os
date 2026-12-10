@@ -26,4 +26,9 @@ public enum Permission
     ConnectTelemetrySources,
     ViewMapLayers,
     ManageMapLayers,
+
+    // Phase 5.
+    ExportFlightData,
+    ConnectVideoSources,
+    ViewDiagnostics,
 }

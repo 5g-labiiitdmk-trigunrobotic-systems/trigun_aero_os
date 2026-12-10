@@ -21,9 +21,9 @@ public static class RolePermissions
     private static readonly FrozenDictionary<UserRole, FrozenSet<Permission>> Matrix = new Dictionary<UserRole, FrozenSet<Permission>>
     {
         [UserRole.Viewer] = ViewerSet.ToFrozenSet(),
-        [UserRole.Analyst] = ViewerSet.ToFrozenSet(),
+        [UserRole.Analyst] = ViewerSet.Concat([Permission.ExportFlightData]).ToFrozenSet(),
         [UserRole.Planner] = ViewerSet.Concat([Permission.EditMissions, Permission.ArchiveMissions, Permission.ManageMapLayers]).ToFrozenSet(),
-        [UserRole.Operator] = ViewerSet.Concat([Permission.RecordFlightSessions, Permission.ConnectTelemetrySources]).ToFrozenSet(),
+        [UserRole.Operator] = ViewerSet.Concat([Permission.RecordFlightSessions, Permission.ConnectTelemetrySources, Permission.ConnectVideoSources, Permission.ExportFlightData, Permission.ViewDiagnostics]).ToFrozenSet(),
         [UserRole.Administrator] = Enum.GetValues<Permission>().ToFrozenSet(),
     }.ToFrozenDictionary();
 

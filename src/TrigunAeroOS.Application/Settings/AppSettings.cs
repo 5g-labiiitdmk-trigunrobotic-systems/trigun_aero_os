@@ -32,6 +32,12 @@ public sealed class AppSettings
     /// <summary>Map import limits.</summary>
     public GisSettings Gis { get; set; } = new();
 
+    public RecordingSettings Recording { get; set; } = new();
+
+    public VideoSettings Video { get; set; } = new();
+
+    public DiagnosticsSettings Diagnostics { get; set; } = new();
+
     /// <summary>Simulator settings for development and automated tests. No real vehicle is involved.</summary>
     public SimulatorSettings Simulator { get; set; } = new();
 }

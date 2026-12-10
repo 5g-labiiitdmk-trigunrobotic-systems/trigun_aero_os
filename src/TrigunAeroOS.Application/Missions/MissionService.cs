@@ -1,3 +1,4 @@
+using TrigunAeroOS.Application.Abstractions.Gis;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.Security;
 using TrigunAeroOS.Domain.Audit;
@@ -23,7 +24,7 @@ public sealed record MissionImportResult(Guid? MissionId, IReadOnlyList<string> 
 /// anything to a vehicle. "Ready" is never stored; it is worked out from the latest validation
 /// and holds only while the mission, its vehicle and the vehicle's limits are unchanged.
 /// </summary>
-public sealed class MissionService(IUnitOfWorkFactory unitOfWorkFactory, AuthorizationService authorization, TimeProvider timeProvider)
+public sealed class MissionService(IUnitOfWorkFactory unitOfWorkFactory, AuthorizationService authorization, IGeometryService geometry, TimeProvider timeProvider)
 {
     public async Task<IReadOnlyList<MissionSummary>> ListAsync(bool includeArchived, PageRequest page, CancellationToken cancellationToken)
     {
@@ -99,7 +100,13 @@ public sealed class MissionService(IUnitOfWorkFactory unitOfWorkFactory, Authori
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken).ConfigureAwait(false);
         var mission = await RequireMissionAsync(uow, id, cancellationToken).ConfigureAwait(false);
         var vehicle = await LoadVehicleAsync(uow, mission, cancellationToken).ConfigureAwait(false);
-        var result = MissionValidator.Validate(mission, vehicle, now);
+        var geofences = await uow.Geofences.ListByMissionAsync(mission.Id, cancellationToken).ConfigureAwait(false);
+        var result = MissionValidator.Validate(mission, vehicle, now, [.. geofences]);
+        var geofenceIssues = GeofenceChecks.Check(mission, geofences, geometry).ToArray();
+        if (geofenceIssues.Length > 0)
+        {
+            result = result with { Issues = [.. result.Issues, .. geofenceIssues] };
+        }
 
         // Layer 7: the mission must survive a write and read of its file format unchanged.
         if (ExportRoundTripProblem(mission, vehicle?.Name, now) is { } problem)
@@ -135,9 +142,10 @@ public sealed class MissionService(IUnitOfWorkFactory unitOfWorkFactory, Authori
         }
 
         var vehicle = await LoadVehicleAsync(uow, mission, cancellationToken).ConfigureAwait(false);
-        if (!string.Equals(latest.ContentHash, MissionFingerprint.Compute(mission, vehicle), StringComparison.Ordinal))
+        var geofences = await uow.Geofences.ListByMissionAsync(mission.Id, cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(latest.ContentHash, MissionFingerprint.Compute(mission, vehicle, geofences), StringComparison.Ordinal))
         {
-            return new MissionReadiness(false, "The mission or its vehicle limits changed after the last check. Validate again.", latest);
+            return new MissionReadiness(false, "The mission, its geofences or its vehicle limits changed after the last check. Validate again.", latest);
         }
 
         return latest.IsValid
