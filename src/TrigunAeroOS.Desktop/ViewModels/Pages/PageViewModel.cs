@@ -1,3 +1,4 @@
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using TrigunAeroOS.Application.Abstractions.Persistence;
@@ -13,6 +14,14 @@ public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>Loads the page's data. Runs after the page is shown, so the window never waits on it.</summary>
+    public virtual Task LoadAsync() => Task.CompletedTask;
+
+    /// <summary>The application services, reached through the shell.</summary>
+    protected DesktopServices Services => Shell.Services;
+
+    protected static CancellationToken None => CancellationToken.None;
 
     [ObservableProperty]
     public partial string? Message { get; set; }
@@ -50,6 +59,20 @@ public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger
         catch (DomainValidationException ex)
         {
             Message = ex.Message;
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Services use this for "not now" refusals, such as exporting a session still recording.
+            Message = ex.Message;
+        }
+        catch (ArgumentException ex)
+        {
+            Message = ex.Message;
+        }
+        catch (IOException ex)
+        {
+            DesktopLog.OperationFailed(logger, ex, GetType().Name);
+            Message = "A file could not be read or written: " + ex.Message;
         }
         catch (PersistenceException ex) when (ex.Kind == PersistenceErrorKind.Duplicate)
         {

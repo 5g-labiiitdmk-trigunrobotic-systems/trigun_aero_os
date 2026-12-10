@@ -49,6 +49,7 @@ internal static class HostFactory
             .AddTrigunApplication()
             .AddTrigunInfrastructure(configuration, environment, typeof(HostFactory).Assembly, workingDirectory);
 
+        builder.Services.AddSingleton<DesktopServices>();
         builder.Services.AddSingleton<ShellViewModel>();
         builder.Services.AddSingleton<ShellWindow>();
 

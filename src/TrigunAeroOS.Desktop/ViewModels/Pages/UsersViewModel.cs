@@ -39,7 +39,7 @@ public sealed partial class UsersViewModel(ShellViewModel shell, UserAdministrat
     [ObservableProperty]
     public partial string TemporaryPassword { get; set; } = string.Empty;
 
-    public Task LoadAsync() => RunAsync(ReloadAsync);
+    public override Task LoadAsync() => RunAsync(ReloadAsync);
 
     partial void OnSelectedUserChanged(User? value)
     {
@@ -89,7 +89,7 @@ public sealed partial class UsersViewModel(ShellViewModel shell, UserAdministrat
     });
 
     [RelayCommand]
-    private void Back() => Shell.ShowHome();
+    private void Back() => _ = Shell.NavigateAsync(Section.SystemSettings);
 
     private Task ForSelectedAsync(Func<User, Task<string>> action) => RunAsync(async () =>
     {

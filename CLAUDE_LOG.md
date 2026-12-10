@@ -462,3 +462,73 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 - Owner to confirm ADR-0011: the export formats, provisional limits and new permissions.
 - Still open from before: ADR-0010 formats and defaults, the ADR-0009 role matrix and recovery method, and the licence choice (Entry 4).
 - Next: Phase 6 (frontend implementation), after the owner's go-ahead.
+
+## Entry 7: Phase 6 (screens from the owner's mockup)
+
+**Date:** 2026-12-10 · **PR:** see the Phase 6 pull request · **Asked for:** the Mission Control mockup with "this is the interface there would be no password or licence part as of now"; "Make them work" for the flight-control buttons (on the condition that a safety specification and a chosen protocol come first); then "okay 2 nd three", relayed as: start Phase 6 (build the screens now, the control buttons after the safety spec) and accept the five roles with the app opening as admin
+
+### Approach
+
+1. **Use the mockup as the layout, and keep its spirit on the other screens.** Mission Control follows the mockup card by card. The eight other menu entries were not drawn, so they reuse the same cards, colours and spacing for the features built in Phases 3 to 5.
+2. **No sign-in screen, without throwing away Phase 3.** "No password" was read as "open the app without asking for one", not "remove accounts". The app signs in automatically as a local administrator in a real, audited session, so permissions and the audit trail still work. One setting brings the password screens back.
+3. **Show the flight controls, but make them do nothing yet.** The owner chose to make them work, on the condition that a safety specification and a protocol come first. No autopilot has been named, so the buttons are drawn disabled with a plain explanation, and a test keeps it that way until the specification is approved.
+4. **Never show made-up numbers.** The mockup shows ETA, progress, flight mode, wind and humidity. The test protocol does not send them and there is no weather source, so the screen says so instead of inventing values. Missing values are dashes, never zero.
+5. **Keep screens away from the disk and hardware.** View models use Application services only, live values are copied from memory twice a second, and slower work is asynchronous. An architecture test enforces the boundary.
+6. **Test what can break silently.** WPF only runs on Windows, and a misspelt resource name is a crash when a screen opens. A Windows test builds every page template, and a cross-platform test checks that every resource a screen names exists.
+
+### Changes and why
+
+**Application**
+
+| File | What | Why |
+|---|---|---|
+| `Settings/SecuritySettings.cs`, `AppSettingsValidator.cs` | `SignInMode` (`Automatic` by default, or `Password`), validated | Owner: no password for now; reversible by one setting |
+| `Security/AuthenticationService.cs` | `SignInAutomaticallyAsync`: uses `local-admin` (created on an empty database with a random password nobody knows) or the oldest active administrator; a normal session with audit events marked `mode: automatic`; refused in `Password` mode | Keeps sessions, permissions and audit working without a sign-in screen |
+| `Security/SecurityEventTypes.cs` | `setup.local_administrator_created` | The account creation is audited |
+
+**Desktop**
+
+| File | What | Why |
+|---|---|---|
+| `Views/ShellWindow.xaml(.cs)` | Header (overall, link, GPS, battery, warnings, user), side menu, status bar, page area; 500 ms live tick and the 30 s session check | Mockup layout; live values without blocking the UI thread |
+| `Views/PageTemplates.xaml` | Templates for all nine pages | One place for layout; view models stay free of WPF layout |
+| `Themes/Theme.xaml`, `Converters.cs` | Colours named by purpose, card, button, pill and menu styles; tone-to-colour converters | Mockup style, changeable in one place |
+| `Controls/MapView.cs`, `LineChart.cs`, `ArcGauge.cs` | Vector map (geofences, route, waypoints, track, vehicle, scale bar), altitude chart, gauges, drawn in code | No basemap source is approved, and no third-party UI package was needed |
+| `Presentation/*` | Display formatting, map projection, bounded on-screen history, status rules, mission facts | Pure functions, testable without a window |
+| `ViewModels/ShellViewModel.cs`, `LiveStatusViewModel.cs`, `DesktopServices.cs` | Navigation, automatic sign-in, live status, diagnostics every 10 s | One owner for session and live state |
+| `ViewModels/Pages/*` | Mission Control, Mission Planner, Flight Operations, Live Feed, Fleet, Data & Media, Analytics, Geofence, System Settings; `HomeViewModel` removed | Every Phase 3 to 5 feature reachable from the menu |
+| `Composition/HostFactory.cs`, `App.xaml` | Registers `DesktopServices`; merges the theme | Wiring |
+| `config/appsettings.json` | `"SignInMode": "Automatic"` | Makes the default visible |
+
+**Packages:** none added.
+
+**Tests** (496 in total, up from 474: 482 run everywhere, 14 only on Windows)
+
+| Area | Covers |
+|---|---|
+| Automatic sign-in (4) | Empty database creates `local-admin` and signs in; repeated runs reuse it and end the previous session; existing accounts use the oldest administrator; refused in `Password` mode |
+| Settings (1) | `SignInMode` default and invalid values |
+| Desktop source (3, cross-platform) | No Infrastructure, SQLite or serial-port use outside `Composition/`; every `StaticResource` exists; flight-control buttons disabled and no command methods in view models |
+| Presentation (13, Windows) | Dashes for missing values; hemispheres; durations and sizes; haversine distance; projection keeps points in view, north up, single point; bounded history skips gaps; link tones; overall status; geofence corner parsing and errors; waypoint row parsing |
+| XAML smoke (1, Windows) | Theme loads and every page template builds |
+
+**Docs:** ADR-0012 (new, Proposed); ADR-0009 note on sign-in; ARCHITECTURE, README, the ADR index and UI_UX_SPECIFICATION_TODO updated.
+
+### Verification
+
+- Linux: build of all projects with 0 warnings and 0 errors; `dotnet format --severity warn --verify-no-changes` clean; 482 of 482 tests passed.
+- Windows CI: runs all 496, including the XAML smoke test. See the PR checks.
+- Not verified: nobody has looked at the running window yet. The layout has only been compiled and smoke-tested, not seen on a screen.
+
+### Deviations from the mockup
+
+- **No satellite map.** Tiles need a source, licence and offline cache; the map is drawn as vectors with a notice.
+- **No EO/IR switch.** Only the test pattern exists as a video source.
+- **Progress, ETA, flight mode and weather say "not reported".** The test protocol sends none of them.
+- **Control buttons are disabled** until the safety specification is approved.
+
+### Open items
+
+- Owner to name the autopilot (ArduPilot, PX4 or other) so the flight-command safety specification can be written.
+- Owner to confirm ADR-0012 (automatic admin sign-in for everyone on the PC, vector map, display thresholds).
+- Still open: ADR-0010 and ADR-0011 confirmations, ADR-0009 recovery method, and the licence (on hold by the owner's request).

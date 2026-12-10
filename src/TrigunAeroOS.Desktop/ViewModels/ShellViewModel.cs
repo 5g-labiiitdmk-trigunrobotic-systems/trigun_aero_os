@@ -1,48 +1,56 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.Diagnostics;
 using TrigunAeroOS.Application.Security;
-using TrigunAeroOS.Application.Users;
+using TrigunAeroOS.Application.Settings;
 using TrigunAeroOS.Desktop.ViewModels.Pages;
 
 namespace TrigunAeroOS.Desktop.ViewModels;
 
+/// <summary>The main menu entries, in the order of the owner's mockup (2026-12-10).</summary>
+public enum Section
+{
+    MissionControl,
+    MissionPlanner,
+    FlightOperations,
+    LiveFeed,
+    Fleet,
+    DataAndMedia,
+    Analytics,
+    Geofence,
+    SystemSettings,
+}
+
+/// <summary>One entry in the side menu. <see cref="Glyph"/> is a Segoe Fluent Icons character.</summary>
+public sealed record NavItem(Section Section, string Title, string Glyph);
+
 /// <summary>
-/// View model for the minimal engineering shell. It shows one page at a time (first-run setup,
-/// sign-in, change password, lock, home, users) and watches the session timeouts. It exposes no
-/// vehicle, mission or flight commands. Layout and styling wait for the UI/UX specification.
+/// The application shell: side menu, header status, status bar and the current page. With
+/// automatic sign-in (the owner's choice for now) it opens straight onto Mission Control as the
+/// local administrator. With password sign-in it shows the Phase 3 screens first.
 /// </summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
     /// <summary>Activity is written to the database at most this often, not on every key press.</summary>
     private static readonly TimeSpan ActivityWriteInterval = TimeSpan.FromSeconds(30);
 
-    private readonly AuthenticationService _authentication;
-    private readonly FirstRunSetupService _setup;
-    private readonly UserAdministrationService _users;
-    private readonly ISessionContext _session;
-    private readonly TimeProvider _time;
+    private readonly DesktopServices _services;
     private readonly ILogger<ShellViewModel> _logger;
+    private readonly bool _automatic;
     private DateTimeOffset _lastActivityWrite = DateTimeOffset.MinValue;
     private bool _checking;
+    private int _ticks;
 
-    public ShellViewModel(
-        IApplicationInfoProvider applicationInfoProvider,
-        AuthenticationService authentication,
-        FirstRunSetupService setup,
-        UserAdministrationService users,
-        ISessionContext session,
-        TimeProvider time,
-        ILogger<ShellViewModel> logger)
+    public ShellViewModel(IApplicationInfoProvider applicationInfoProvider, DesktopServices services, ILogger<ShellViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(applicationInfoProvider);
-        _authentication = authentication;
-        _setup = setup;
-        _users = users;
-        _session = session;
-        _time = time;
+        ArgumentNullException.ThrowIfNull(services);
+        _services = services;
         _logger = logger;
+        _automatic = (services.Settings.Value.Security ?? new SecuritySettings()).SignInMode == SignInMode.Automatic;
+        Live = new LiveStatusViewModel(services);
 
         var info = applicationInfoProvider.GetApplicationInfo();
         Title = info.ProductName;
@@ -59,15 +67,56 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public string RuntimeVersion { get; }
 
+    public LiveStatusViewModel Live { get; }
+
+    public IReadOnlyList<NavItem> Navigation { get; } =
+    [
+        new(Section.MissionControl, "Mission Control", ""),
+        new(Section.MissionPlanner, "Mission Planner", ""),
+        new(Section.FlightOperations, "Flight Operations", ""),
+        new(Section.LiveFeed, "Live Feed", ""),
+        new(Section.Fleet, "Fleet / UAVs", ""),
+        new(Section.DataAndMedia, "Data & Media", ""),
+        new(Section.Analytics, "Analytics", ""),
+        new(Section.Geofence, "Geofence", ""),
+        new(Section.SystemSettings, "System Settings", ""),
+    ];
+
+    [ObservableProperty]
+    public partial NavItem? SelectedNavigation { get; set; }
+
     [ObservableProperty]
     public partial PageViewModel? CurrentPage { get; set; }
 
-    /// <summary>Chooses the first page: setup when there are no users yet, otherwise sign-in.</summary>
+    /// <summary>True once someone is signed in; the menu and status bars are hidden until then.</summary>
+    [ObservableProperty]
+    public partial bool IsSignedIn { get; set; }
+
+    [ObservableProperty]
+    public partial string UserText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial int WarningCount { get; set; }
+
+    [ObservableProperty]
+    public partial string WarningsText { get; set; } = "No warnings";
+
+    public bool UsesPasswords => !_automatic;
+
+    internal DesktopServices Services => _services;
+
+    internal ILogger Logger => _logger;
+
+    /// <summary>Signs in automatically when settings say so, otherwise shows setup or sign-in.</summary>
     public async Task InitializeAsync()
     {
-        if (await _setup.IsSetupRequiredAsync(CancellationToken.None).ConfigureAwait(true))
+        if (_automatic)
         {
-            CurrentPage = new FirstRunViewModel(this, _setup, _logger);
+            await SignInAutomaticallyAsync().ConfigureAwait(true);
+        }
+        else if (await _services.Setup.IsSetupRequiredAsync(CancellationToken.None).ConfigureAwait(true))
+        {
+            CurrentPage = new FirstRunViewModel(this, _services.Setup, _logger);
         }
         else
         {
@@ -75,13 +124,68 @@ public sealed partial class ShellViewModel : ObservableObject
         }
     }
 
-    public void ShowSignIn(string? message = null) => CurrentPage = new SignInViewModel(this, _authentication, _logger, message);
+    partial void OnSelectedNavigationChanged(NavItem? value)
+    {
+        if (value is not null)
+        {
+            _ = NavigateAsync(value.Section);
+        }
+    }
 
+    public async Task NavigateAsync(Section section)
+    {
+        if (_services.Session.Current is null)
+        {
+            return;
+        }
+
+        if (CurrentPage is IDisposable old)
+        {
+            old.Dispose();
+        }
+
+        PageViewModel page = section switch
+        {
+            Section.MissionControl => new MissionControlViewModel(this),
+            Section.MissionPlanner => new MissionPlannerViewModel(this),
+            Section.FlightOperations => new FlightOperationsViewModel(this),
+            Section.LiveFeed => new LiveFeedViewModel(this),
+            Section.Fleet => new FleetViewModel(this),
+            Section.DataAndMedia => new DataMediaViewModel(this),
+            Section.Analytics => new AnalyticsViewModel(this),
+            Section.Geofence => new GeofenceViewModel(this),
+            _ => new SystemSettingsViewModel(this),
+        };
+        CurrentPage = page;
+        if (SelectedNavigation?.Section != section)
+        {
+            SelectedNavigation = Navigation.First(n => n.Section == section);
+        }
+
+        await page.LoadAsync().ConfigureAwait(true);
+    }
+
+    public void ShowSignIn(string? message = null)
+    {
+        if (_automatic)
+        {
+            _ = SignInAutomaticallyAsync();
+            return;
+        }
+
+        SetSignedOut();
+        CurrentPage = new SignInViewModel(this, _services.Authentication, _logger, message);
+    }
+
+    /// <summary>After a successful sign-in, password change or unlock.</summary>
     public void ShowHome(string? message = null)
     {
-        if (_session.Current is { } principal)
+        if (_services.Session.Current is { } principal)
         {
-            CurrentPage = new HomeViewModel(this, _authentication, principal, _logger, message);
+            IsSignedIn = true;
+            UserText = principal.DisplayName + " · " + principal.Role;
+            _ = NavigateAsync(Section.MissionControl);
+            _ = message;
         }
         else
         {
@@ -89,22 +193,39 @@ public sealed partial class ShellViewModel : ObservableObject
         }
     }
 
-    public void ShowChangePassword(bool required) => CurrentPage = new ChangePasswordViewModel(this, _authentication, _logger, required);
+    public void ShowChangePassword(bool required)
+    {
+        if (!_automatic)
+        {
+            CurrentPage = new ChangePasswordViewModel(this, _services.Authentication, _logger, required);
+        }
+    }
 
-    public void ShowLock() => CurrentPage = new LockViewModel(this, _authentication, _session, _logger);
+    public void ShowLock()
+    {
+        if (_automatic)
+        {
+            _ = SignInAutomaticallyAsync();
+            return;
+        }
+
+        SetSignedOut();
+        CurrentPage = new LockViewModel(this, _services.Authentication, _services.Session, _logger);
+    }
 
     public async Task ShowUsersAsync()
     {
-        var page = new UsersViewModel(this, _users, _logger);
+        var page = new UsersViewModel(this, _services.Users, _logger);
         CurrentPage = page;
         await page.LoadAsync().ConfigureAwait(true);
     }
 
+    [RelayCommand]
     public async Task SignOutAsync()
     {
         try
         {
-            await _authentication.SignOutAsync(CancellationToken.None).ConfigureAwait(true);
+            await _services.Authentication.SignOutAsync(CancellationToken.None).ConfigureAwait(true);
         }
         catch (PersistenceException ex)
         {
@@ -113,6 +234,27 @@ public sealed partial class ShellViewModel : ObservableObject
         }
 
         ShowSignIn("You have signed out.");
+    }
+
+    /// <summary>Called twice a second by the window. Live values come from memory only.</summary>
+    public async Task TickAsync()
+    {
+        if (!IsSignedIn)
+        {
+            return;
+        }
+
+        Live.Refresh();
+        if (CurrentPage is ILivePage live)
+        {
+            live.Refresh();
+        }
+
+        // Disk and database facts change slowly: every 10 seconds is enough.
+        if (_ticks++ % 20 == 0)
+        {
+            await RefreshDiagnosticsAsync().ConfigureAwait(true);
+        }
     }
 
     /// <summary>Called on a timer: applies the idle lock and the absolute timeout.</summary>
@@ -126,7 +268,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _checking = true;
         try
         {
-            switch (await _authentication.CheckSessionAsync(CancellationToken.None).ConfigureAwait(true))
+            switch (await _services.Authentication.CheckSessionAsync(CancellationToken.None).ConfigureAwait(true))
             {
                 case SessionState.Locked:
                     ShowLock();
@@ -149,8 +291,8 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Called on keyboard or mouse input. Restarts the idle timer, throttled.</summary>
     public async Task NotifyUserActivityAsync()
     {
-        var now = _time.GetUtcNow();
-        if (_session.Current is null || CurrentPage is LockViewModel || now - _lastActivityWrite < ActivityWriteInterval)
+        var now = _services.Time.GetUtcNow();
+        if (_services.Session.Current is null || CurrentPage is LockViewModel || now - _lastActivityWrite < ActivityWriteInterval)
         {
             return;
         }
@@ -158,11 +300,68 @@ public sealed partial class ShellViewModel : ObservableObject
         _lastActivityWrite = now;
         try
         {
-            await _authentication.RecordActivityAsync(CancellationToken.None).ConfigureAwait(true);
+            await _services.Authentication.RecordActivityAsync(CancellationToken.None).ConfigureAwait(true);
         }
         catch (PersistenceException ex)
         {
             DesktopLog.SessionCheckFailed(_logger, ex);
         }
     }
+
+    private async Task SignInAutomaticallyAsync()
+    {
+        try
+        {
+            var result = await _services.Authentication.SignInAutomaticallyAsync(CancellationToken.None).ConfigureAwait(true);
+            if (result.Succeeded)
+            {
+                ShowHome();
+                return;
+            }
+
+            SetSignedOut();
+            CurrentPage = new NoticeViewModel(this, "No administrator account is available to open the application with. Ask an administrator to reactivate one, or switch Security:SignInMode to Password.");
+        }
+        catch (PersistenceException ex)
+        {
+            DesktopLog.SessionCheckFailed(_logger, ex);
+            SetSignedOut();
+            CurrentPage = new NoticeViewModel(this, "The application could not open its user account. Details are in the log.");
+        }
+    }
+
+    private void SetSignedOut()
+    {
+        if (CurrentPage is IDisposable old)
+        {
+            old.Dispose();
+        }
+
+        IsSignedIn = false;
+        UserText = string.Empty;
+    }
+
+    private async Task RefreshDiagnosticsAsync()
+    {
+        try
+        {
+            var snapshot = await _services.Diagnostics.GetSnapshotAsync(CancellationToken.None).ConfigureAwait(true);
+            Live.SetStorage(snapshot.Storage.FreeBytesOnDataDrive);
+            WarningCount = snapshot.Warnings.Count;
+            WarningsText = snapshot.Warnings.Count == 0 ? "No warnings" : string.Join("\n", snapshot.Warnings.Select(w => w.Message));
+        }
+        catch (Exception ex) when (ex is PersistenceException or AuthorizationDeniedException)
+        {
+            // Diagnostics are informative; a role without ViewDiagnostics simply sees no count.
+            WarningCount = 0;
+            WarningsText = "Diagnostics are not available for this role.";
+            DesktopLog.SessionCheckFailed(_logger, ex);
+        }
+    }
+}
+
+/// <summary>A page that refreshes from the live picture on every shell tick.</summary>
+public interface ILivePage
+{
+    void Refresh();
 }

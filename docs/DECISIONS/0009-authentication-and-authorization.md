@@ -1,6 +1,7 @@
 # ADR-0009: Local sign-in, roles and administrator recovery
 
 - **Status:** Proposed (the role matrix and recovery method need owner confirmation)
+- **Update 2026-12-10:** the owner accepted the five roles and asked for no sign-in screen for now. The app opens as the local administrator by default; password sign-in stays available through `Security:SignInMode` (see [ADR-0012](0012-desktop-ui-from-owner-mockup.md)).
 - **Date:** 2026-12-04
 - **Evidence labels:** Documented (blueprint IAM-001..007, SEC-001, 11.2), Proposed (everything marked so below)
 

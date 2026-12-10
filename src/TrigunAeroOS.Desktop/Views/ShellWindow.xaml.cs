@@ -5,16 +5,20 @@ using TrigunAeroOS.Desktop.ViewModels;
 namespace TrigunAeroOS.Desktop.Views;
 
 /// <summary>
-/// Minimal engineering shell window. Code-behind only forwards input and timer ticks to the
-/// view model, which owns every decision about the session.
+/// The main window. Code-behind only forwards input and timer ticks to the view model, which
+/// owns every decision about the session and the live picture.
 /// </summary>
 public partial class ShellWindow
 {
     /// <summary>How often the idle and absolute timeouts are checked.</summary>
     private static readonly TimeSpan SessionCheckInterval = TimeSpan.FromSeconds(30);
 
+    /// <summary>How often live values are copied from memory to the screen (twice a second).</summary>
+    private static readonly TimeSpan LiveRefreshInterval = TimeSpan.FromMilliseconds(500);
+
     private readonly ShellViewModel _viewModel;
     private readonly DispatcherTimer _sessionTimer;
+    private readonly DispatcherTimer _liveTimer;
 
     public ShellWindow(ShellViewModel viewModel)
     {
@@ -26,7 +30,16 @@ public partial class ShellWindow
         _sessionTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = SessionCheckInterval };
         _sessionTimer.Tick += async (_, _) => await _viewModel.CheckSessionAsync().ConfigureAwait(true);
         _sessionTimer.Start();
-        Closed += (_, _) => _sessionTimer.Stop();
+
+        _liveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = LiveRefreshInterval };
+        _liveTimer.Tick += async (_, _) => await _viewModel.TickAsync().ConfigureAwait(true);
+        _liveTimer.Start();
+
+        Closed += (_, _) =>
+        {
+            _sessionTimer.Stop();
+            _liveTimer.Stop();
+        };
     }
 
     protected override async void OnPreviewKeyDown(KeyEventArgs e)

@@ -18,4 +18,24 @@ public sealed class SecuritySettings
 
     /// <summary>Hours after sign-in when the session ends regardless of activity.</summary>
     public int AbsoluteSessionHours { get; set; } = 12;
+
+    /// <summary>
+    /// How the desktop signs in. <see cref="SignInMode.Automatic"/> is the owner's choice for now
+    /// (2026-12-10: "no password part as of now"); <see cref="SignInMode.Password"/> restores the
+    /// Phase 3 sign-in screen without any code change.
+    /// </summary>
+    public SignInMode SignInMode { get; set; } = SignInMode.Automatic;
+}
+
+/// <summary>How the desktop application signs a person in.</summary>
+public enum SignInMode
+{
+    /// <summary>Username and password, with lockout and idle lock (Phase 3).</summary>
+    Password = 0,
+
+    /// <summary>
+    /// No sign-in screen: the application opens as the local administrator account on this PC.
+    /// Every action is still checked against that account's permissions and audited under it.
+    /// </summary>
+    Automatic = 1,
 }
