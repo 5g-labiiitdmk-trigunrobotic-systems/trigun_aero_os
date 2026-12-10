@@ -3,9 +3,13 @@ using Microsoft.Extensions.Options;
 using TrigunAeroOS.Application.Audit;
 using TrigunAeroOS.Application.FlightLogs;
 using TrigunAeroOS.Application.Maintenance;
+using TrigunAeroOS.Application.Maps;
+using TrigunAeroOS.Application.Missions;
 using TrigunAeroOS.Application.Security;
 using TrigunAeroOS.Application.Settings;
+using TrigunAeroOS.Application.Telemetry;
 using TrigunAeroOS.Application.Users;
+using TrigunAeroOS.Application.Vehicles;
 
 namespace TrigunAeroOS.Application;
 
@@ -30,6 +34,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<AuditQueryService>();
         services.AddSingleton<DatabaseAdministrationService>();
         services.AddSingleton<AdministratorRecoveryService>();
+
+        services.AddSingleton<VehicleService>();
+        services.AddSingleton<MissionService>();
+        services.AddSingleton<MapLayerService>();
+        services.AddSingleton<TelemetryConnectionManager>();
 
         return services;
     }

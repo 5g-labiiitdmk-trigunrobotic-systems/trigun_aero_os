@@ -33,6 +33,9 @@ public sealed class VehicleProfile
     /// <summary>Identifier of the documented protocol adapter to use, or null when none is assigned.</summary>
     public string? ProtocolProfile { get; private set; }
 
+    /// <summary>Documented limits used for mission validation. <see cref="VehicleLimits.None"/> until someone enters them.</summary>
+    public VehicleLimits Limits { get; private set; } = VehicleLimits.None;
+
     public DateTimeOffset CreatedAtUtc { get; }
 
     public DateTimeOffset UpdatedAtUtc { get; private set; }
@@ -49,14 +52,25 @@ public sealed class VehicleProfile
             nowUtc);
     }
 
-    public static VehicleProfile Rehydrate(Guid id, string name, string vehicleType, string? protocolProfile, DateTimeOffset createdAtUtc, DateTimeOffset updatedAtUtc) =>
+    public static VehicleProfile Rehydrate(Guid id, string name, string vehicleType, string? protocolProfile, DateTimeOffset createdAtUtc, DateTimeOffset updatedAtUtc, VehicleLimits? limits = null) =>
         new(
             Guard.NotEmpty(id, nameof(Id)),
             Guard.RequiredText(name, MaxNameLength, nameof(Name)),
             Guard.RequiredText(vehicleType, MaxTypeLength, nameof(VehicleType)),
             Guard.OptionalText(protocolProfile, MaxProtocolLength, nameof(ProtocolProfile)),
             Guard.Utc(createdAtUtc, nameof(CreatedAtUtc)),
-            Guard.Utc(updatedAtUtc, nameof(UpdatedAtUtc)));
+            Guard.Utc(updatedAtUtc, nameof(UpdatedAtUtc)))
+        {
+            Limits = limits ?? VehicleLimits.None,
+        };
+
+    /// <summary>Replaces the documented limits. Missions validated against the old limits must be validated again.</summary>
+    public void SetLimits(VehicleLimits limits, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        Limits = limits;
+        UpdatedAtUtc = Guard.Utc(nowUtc, nameof(nowUtc));
+    }
 
     public void Update(string name, string vehicleType, string? protocolProfile, DateTimeOffset nowUtc)
     {

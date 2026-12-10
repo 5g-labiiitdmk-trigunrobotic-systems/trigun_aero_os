@@ -1,0 +1,18 @@
+[
+  {
+    "kind": "sample",
+    "sequence": 14,
+    "latitude": 200.0,
+    "invalid": [
+      "Position"
+    ]
+  },
+  {
+    "kind": "sample",
+    "sequence": 15,
+    "heading": 650.0,
+    "invalid": [
+      "Heading"
+    ]
+  }
+]

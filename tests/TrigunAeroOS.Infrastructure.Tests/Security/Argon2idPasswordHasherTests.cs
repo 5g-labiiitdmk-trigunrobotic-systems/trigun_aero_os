@@ -82,9 +82,12 @@ public sealed class Argon2idPasswordHasherTests
     [Fact]
     public void Tampered_hash_does_not_match()
     {
+        // Change a character well inside the tag. The last base64 character of a 32-byte tag
+        // carries two padding bits, so changing it alone can leave the decoded bytes the same.
         var hash = Fast.Hash("correct horse battery");
-        var last = hash[^1] == 'A' ? 'B' : 'A';
-        Assert.Equal(PasswordCheck.Mismatch, Fast.Verify("correct horse battery", hash[..^1] + last));
+        var i = hash.Length - 10;
+        var swapped = hash[i] == 'A' ? 'B' : 'A';
+        Assert.Equal(PasswordCheck.Mismatch, Fast.Verify("correct horse battery", hash[..i] + swapped + hash[(i + 1)..]));
     }
 
     [Fact]

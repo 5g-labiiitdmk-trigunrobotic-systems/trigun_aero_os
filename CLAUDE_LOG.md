@@ -272,3 +272,95 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 ### Open items
 
 - The owner's licence choice. Then: add `LICENSE`, update LICENSES.md and ADR-0006 item 10, and add a short CONTRIBUTING note.
+
+---
+
+## Entry 5: Phase 4 (core functionality)
+
+**Date:** 2026-12-05 · **PR:** see the Phase 4 pull request · **Asked for:** "next", relayed as the go-ahead for Phase 4, on a fresh branch from the updated main with a new PR
+
+### Approach
+
+1. **Work around the open decisions, not through them.** The blueprint's Phase 4 needs a protocol parser, vehicle profiles and GIS import, but the owner has not chosen vehicles, protocols, GIS formats or mission formats (ADR-0006). Guessing one (for example writing a MAVLink parser) would lock in a product decision and could not be tested against real equipment. So I built every boundary for real and fed it with a small protocol this project defines and documents itself, **trigun-sim/1**, used only by the simulator and replay files. A real protocol later is one new decoder plus fixtures; nothing above the boundary changes.
+2. **Make "no command path" structural.** The transport interface has open, read and dispose only. An architecture test fails if anything that writes or sends is added, so the guardrail does not depend on reviewers noticing.
+3. **Test the parser against something it did not write.** Fixtures are produced by a separate Python encoder. If the C# decoder and the Python encoder disagree on byte order, scaling or the checksum, the fixture tests fail. The decoder is also fed random bytes and byte-at-a-time input to prove it never throws and always makes progress.
+4. **Never invent limits.** Vehicle limits are all optional, have no defaults, and each needs a source document. Validation that cannot run because nothing is documented says so as a warning instead of passing silently. The policy layer always warns that no operational policy is configured.
+5. **Derive "ready" instead of storing it.** Storing a "Ready" flag invites it to go stale after an edit. Readiness is computed from the latest stored validation, which must match a fingerprint of the current waypoints, vehicle and limits, and the current rule-set version.
+6. **GeoJSON only, refuse the rest clearly.** GeoJSON needs no native code, so it fits the dependency policy. GeoTIFF, Shapefile and GeoPackage are recognised by their first bytes and refused with a message saying why (a GDAL build needs a licence review first).
+
+### Changes and justification
+
+**Domain**
+
+| File | What | Why |
+|---|---|---|
+| `Vehicles/VehicleLimits.cs`, `VehicleProfile.cs` | Optional documented limits with a required source | MIS-005 checks against the vehicle profile; blueprint 7.4 forbids invented limits |
+| `Telemetry/TelemetrySample.cs`, `TelemetryField.cs`, `TelemetrySampleValidator.cs` | Normalised sample in application units; `null` for missing; per-field range checks; timestamp checks | TEL-002, TEL-003, TEL-007. One bad field does not throw away the rest of the message. Ranges are physical, not operational |
+| `Connections/ConnectionState.cs` | State machine with a transition table, backoff with full jitter | TEL-004 and blueprint 7.2: explicit states and bounded, spread-out retries |
+| `Missions/Validation/*` | Layered validator, issues with codes and waypoint index, SHA-256 fingerprint | Blueprint 7.4 layers; MIS-004, MIS-007, MIS-008 |
+| `Maps/MapLayer.cs` | Imported layer metadata and bounds | GIS-004, GIS-006 |
+| `Security/Permission.cs`, `RolePermissions.cs` | `ConnectTelemetrySources`, `ViewMapLayers`, `ManageMapLayers` | Every new use case goes through the deny-by-default check |
+
+**Contracts:** `Missions/MissionDocumentV1.cs`, the file schema, so the format is a public contract separate from the domain model.
+
+**Application**
+
+| File | What | Why |
+|---|---|---|
+| `Abstractions/Telemetry/ITelemetryTransport.cs` | Receive-only transport, decoder boundary, channel factory, decode problems | VEH-002: transport separate from protocol |
+| `Telemetry/TelemetryConnectionManager.cs` | Connect and disconnect (permission-checked and audited), read loop with timeouts, sequence-gap and duplicate detection, bounded subscriber queues that drop oldest | Blueprint 7.1 pipeline, 7.2 connection handling, 12 bounded queues. An unexpected exception in a transport or decoder ends in Faulted rather than leaving the link looking alive (found by a test, see below) |
+| `Telemetry/TelemetryState.cs`, `TelemetryDiagnostics.cs` | Latest value per field with Valid, Stale, Invalid or Unknown; counters for every kind of problem | Blueprint 7.3 and TEL-005. Ages use the monotonic clock so a clock change cannot make old data look new |
+| `Missions/MissionService.cs`, `MissionFileFormat.cs` | Create, edit, validate, readiness, export, strict import | MIS-001 to MIS-008. Import refuses unknown properties so foreign or misspelt fields are never silently dropped |
+| `Vehicles/VehicleService.cs`, `Maps/MapLayerService.cs` | Vehicle profiles with limits; map inspect and import, with refusals audited | VEH-001, GIS-003, GIS-007 |
+| `Settings/TelemetrySettings.cs`, `AppSettingsValidator.cs` | Allowed transports (simulator and replay only), staleness, timeouts, retry count, queue size, GIS size and feature limits | Provisional defaults, labelled in ADR-0010 and range-checked at startup |
+
+**Infrastructure**
+
+| File | What | Why |
+|---|---|---|
+| `Telemetry/TrigunSim/*` | trigun-sim/1 framing, CRC-16, decoder with resync | The parser boundary with a protocol we can document and test fully |
+| `Telemetry/Transports/SimulatorTransport.cs` | Simulated vehicle flying a circle, with a fault-injection mode | No hardware for tests. Faults rotate through noise, oversized frame, bad checksum, unknown type, out-of-range value, missing values, old timestamp, sequence gap and short payload |
+| `Telemetry/Transports/ReplayFileTransport.cs`, `TelemetryChannelFactory.cs` | Replay of `.tsim` files, confined to the Flights folder by plain file name, 512 MB cap | VEH-006; blueprint 11.2 says replay must never command and untrusted paths must be confined |
+| `Gis/GeoJsonFileInspector.cs`, `MapFileStore.cs` | Size check before reading, format sniffing, JSON depth limit, CRS check, coordinate ranges, `IsValidOp` geometry check; copy into Maps under a generated name and re-check the hash | Blueprint 11.2 treats imported files as untrusted |
+| `Persistence/Migrations/0003_core_data.sql` and repositories | Vehicle limit columns, `mission_validations`, `map_layers`, all STRICT with CHECK constraints | Same conventions as Phase 2. The database itself refuses a "valid" row that has errors |
+
+**Packages:** NetTopologySuite 2.6.0 and NetTopologySuite.IO.GeoJSON4STJ 4.0.0 (BSD-3-Clause, managed only). Microsoft.Extensions.TimeProvider.Testing 10.11.1 (MIT, tests only). Licences checked in the package metadata and listed in LICENSES.md.
+
+**Tests** (378 in total, up from 235)
+
+| Area | Covers |
+|---|---|
+| Parser fixtures (34) | 15 fixtures from the independent encoder, whole and byte-at-a-time; random input never throws; missing values stay null |
+| Telemetry end to end (21) | Simulator fresh then stale; every injected fault counted while good data keeps flowing; out-of-range field marked Invalid; port that fails to open retried then Faulted; link drop and reconnect; silence gives Degraded then Faulted; slow subscriber loses oldest samples (counted); replay plays every frame; replay paths outside Flights refused; disallowed transport refused; Viewer and Planner cannot connect; throwing transport ends in Faulted |
+| Telemetry state (6) | Unknown before data; per-field staleness; invalid hides value; wall-clock jumps do not change freshness; reset |
+| Missions (21) | Limits saved and reloaded; ready only after a passing validation; edits, limit changes, archive and rule changes withdraw readiness; export/import round trip; 10 kinds of bad file refused with nothing stored; Viewer can read but not edit; database refuses inconsistent rows |
+| GIS (16) | Valid file imported, copied and listed; bow-tie polygon, projected CRS, metre coordinates, broken JSON, non-GeoJSON, empty, malformed ring and wrong extension refused and audited; GeoTIFF, Shapefile and GeoPackage recognised; size limit; missing file reported; null geometry is a warning; only Planner and Administrator can import |
+| Domain | Vehicle limits rules; every validator layer; sample validator; connection state reachability and jitter bounds |
+| Settings and architecture | New settings range-checked; only Simulator and Replay allowed; transport is receive-only; NetTopologySuite stays out of the core layers |
+
+**Docs:** ADR-0010 (new, Proposed). `docs/formats/trigun-sim-v1.md` and `docs/formats/mission-v1.md` (new). `docs/COMPATIBILITY.md` (new, VEH-007). ADR-0009 matrix gains the new permissions. ADR-0006 rows 2, 3, 5 and 6 updated. DATABASE.md describes schema version 3. LICENSES.md, README, ARCHITECTURE and `config/appsettings.json` updated.
+
+### Bugs found while testing
+
+- **A transport that threw an unexpected exception left the connection showing Connected forever.** The read loop only handled I/O errors and cancellation. It now ends in Faulted with a logged error, and a test uses a deliberately broken transport to prove it.
+- **The simulator's "short payload" fault crashed the simulator itself** instead of sending a short frame. Fixed, which is how the bug above was found.
+- **A Phase 3 test was flaky** (about one run in six). `Tampered_hash_does_not_match` changed the last base64 character of the hash, which for a 32-byte tag can change only padding bits, so the "tampered" hash sometimes decoded to the same bytes. The test now changes a character inside the tag. The hasher itself was correct.
+- **Settings accepted numeric field names** such as `"99"` in the per-field staleness map, because enum parsing accepts numbers. It now accepts only the field names.
+
+### Verification
+
+- Linux: Release build of all projects with 0 warnings and 0 errors; `dotnet format --severity warn --verify-no-changes` clean; 378 of 378 tests passed, and the infrastructure suite passed 8 runs in a row after the flaky test was fixed.
+- Windows CI: see the PR checks.
+- Not verified: nothing in Phase 4 has a UI yet (that is Phase 6), so it has only been exercised through tests.
+
+### Deviations from the blueprint
+
+- Phase 4 lists "protocol parser" as if a protocol were known. None is chosen, so the parser is for the project's own documented test format. Real protocols wait for the owner (ADR-0006 items 2 and 3).
+- "Basic GIS import" covers GeoJSON only. Other blueprint formats need GDAL, which needs a licence review first.
+- Replay plays as fast as it reads; timed playback is part of Phase 5's replay work.
+
+### Open items
+
+- Owner to confirm ADR-0010: the mission file format, the provisional telemetry and GIS defaults, and the new permissions.
+- Still open from before: the role matrix and recovery method (ADR-0009), and the licence choice (Entry 4).
+- Next: Phase 5 (advanced functionality), after the owner's go-ahead.
