@@ -57,6 +57,11 @@ public static class MissionFileFormat
     public static (ParsedMission? Mission, IReadOnlyList<string> Errors) Read(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return (null, ["The file is empty."]);
+        }
+
         if (Encoding.UTF8.GetByteCount(json) > MaxFileBytes)
         {
             return (null, [$"The file is larger than {MaxFileBytes / (1024 * 1024)} MB."]);
