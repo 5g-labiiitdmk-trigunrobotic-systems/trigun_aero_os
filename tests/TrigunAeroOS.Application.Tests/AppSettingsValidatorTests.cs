@@ -219,4 +219,15 @@ public sealed class AppSettingsValidatorTests
 
         Assert.Contains(_validator.Validate(null, settings).Failures!, f => f.Contains("Video:AllowedProviders", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Sign_in_mode_defaults_to_automatic_and_rejects_unknown_values()
+    {
+        var settings = new AppSettings { DatabasePath = "Data/trigun.db" };
+        Assert.Equal(SignInMode.Automatic, settings.Security.SignInMode);
+        Assert.False(_validator.Validate(null, settings).Failed);
+
+        settings.Security.SignInMode = (SignInMode)7;
+        Assert.Contains(_validator.Validate(null, settings).Failures!, f => f.Contains("Security:SignInMode", StringComparison.Ordinal));
+    }
 }
