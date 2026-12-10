@@ -79,6 +79,15 @@ See [ADR-0010](DECISIONS/0010-core-functionality-design.md) and [COMPATIBILITY.m
 
 See [ADR-0011](DECISIONS/0011-flight-data-replay-geofences-video.md).
 
+**Phase 6**
+
+- **Screens** (`Desktop/Views`, `Desktop/Themes`, `Desktop/Controls`): the shell (header status, side menu, status bar) and nine pages laid out from the owner's mockup. `MapView`, `LineChart` and `ArcGauge` are drawn in code, with no third-party UI package.
+- **View models** (`Desktop/ViewModels`): one per page, using Application services only, gathered in `DesktopServices`. `LiveStatusViewModel` copies the live picture from memory twice a second. Formatting and status rules are pure functions in `Desktop/Presentation`.
+- **Automatic sign-in** (`Application/Security`): `Security:SignInMode` (`Automatic` by default) opens the app as the local administrator in an audited session.
+- **Flight controls** are drawn but disabled until a safety specification is approved.
+
+See [ADR-0012](DECISIONS/0012-desktop-ui-from-owner-mockup.md).
+
 ## What comes next
 
-Phase 6 (UI, blueprint section 19) starts only after owner approval.
+The flight-command safety specification, once the owner names the autopilot. Phase 7 (blueprint section 19) starts only after owner approval.
