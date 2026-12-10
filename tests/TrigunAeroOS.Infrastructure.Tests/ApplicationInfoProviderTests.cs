@@ -1,3 +1,4 @@
+using System.Reflection;
 using TrigunAeroOS.Application.Settings;
 using TrigunAeroOS.Infrastructure.Diagnostics;
 
@@ -13,7 +14,9 @@ public sealed class ApplicationInfoProviderTests
         var info = provider.GetApplicationInfo();
 
         Assert.Equal("Trigun AeroOS", info.ProductName);
-        Assert.StartsWith("0.1.0", info.Version, StringComparison.Ordinal);
+        var expected = typeof(AssemblyApplicationInfoProvider).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        Assert.Equal(expected, info.Version);
+        Assert.StartsWith("0.7.0", info.Version, StringComparison.Ordinal);
         Assert.Equal("Development", info.EnvironmentName);
         Assert.Contains(".NET", info.RuntimeVersion, StringComparison.Ordinal);
     }

@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using System.Windows;
 using TrigunAeroOS.Desktop.ViewModels.Pages;
 
@@ -6,8 +5,7 @@ namespace TrigunAeroOS.Desktop.Tests;
 
 /// <summary>
 /// Loads the theme and builds every page template, so a missing or misspelt resource fails here
-/// instead of crashing the application when a screen opens. WPF objects belong to the thread
-/// that made them, so everything runs in one test on one STA thread.
+/// instead of crashing the application when a screen opens.
 /// </summary>
 public sealed class XamlSmokeTests
 {
@@ -25,49 +23,24 @@ public sealed class XamlSmokeTests
     ];
 
     [Fact]
-    public void Theme_loads_and_every_page_template_builds()
+    public void Theme_loads_and_every_page_template_builds() => WpfThread.Run(() =>
     {
-        RunOnSta(() =>
+        var app = System.Windows.Application.Current;
+        Assert.NotNull(app.TryFindResource("AccentBrush"));
+        Assert.NotNull(app.TryFindResource("NavItem"));
+
+        var templates = new ResourceDictionary
         {
-            var app = System.Windows.Application.Current as App ?? new App();
-            app.InitializeComponent();
-            Assert.NotNull(app.TryFindResource("AccentBrush"));
-            Assert.NotNull(app.TryFindResource("NavItem"));
+            Source = new Uri("pack://application:,,,/TrigunAeroOS;component/Views/PageTemplates.xaml", UriKind.Absolute),
+        };
 
-            var templates = new ResourceDictionary
-            {
-                Source = new Uri("pack://application:,,,/TrigunAeroOS;component/Views/PageTemplates.xaml", UriKind.Absolute),
-            };
-
-            foreach (var type in PageTypes)
-            {
-                var template = templates[new DataTemplateKey(type)] as DataTemplate;
-                Assert.True(template is not null, "No template for " + type.Name);
-                var root = template.LoadContent();
-                Assert.NotNull(root);
-            }
-        });
-    }
-
-    private static void RunOnSta(Action action)
-    {
-        ExceptionDispatchInfo? failure = null;
-        var thread = new Thread(() =>
+        foreach (var type in PageTypes)
         {
-            try
-            {
-                action();
-            }
-#pragma warning disable CA1031 // Any failure is rethrown on the test thread.
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                failure = ExceptionDispatchInfo.Capture(ex);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        failure?.Throw();
-    }
+            var template = templates[new DataTemplateKey(type)] as DataTemplate;
+            Assert.True(template is not null, "No template for " + type.Name);
+            Assert.NotNull(template.LoadContent());
+        }
+
+        return Task.CompletedTask;
+    });
 }
