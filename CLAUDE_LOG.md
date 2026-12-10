@@ -364,3 +364,100 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 - Owner to confirm ADR-0010: the mission file format, the provisional telemetry and GIS defaults, and the new permissions.
 - Still open from before: the role matrix and recovery method (ADR-0009), and the licence choice (Entry 4).
 - Next: Phase 5 (advanced functionality), after the owner's go-ahead.
+
+---
+
+## Entry 6: Phase 5 (advanced functionality)
+
+**Date:** 2026-12-10 · **PR:** see the Phase 5 pull request · **Asked for:** "merge and next", then "go on wd the project", relayed as: merge the Phase 4 PR, then build the next phase on a fresh branch with a new PR
+
+### Approach
+
+1. **Merge first, then branch from the result.** PR #2 (Phase 4) was merged as asked, and the branch was restarted from the new `main` so Phase 5 is reviewed on its own.
+2. **Build to the acceptance criteria.** Blueprint section 19 accepts Phase 5 when interrupted-recording recovery tests pass, export round trips pass, and replay cannot issue commands. Each of these has direct tests: recovery with fault injection (full disk, busy database, slow disk, crash part-way through a batch), exports read back and compared record by record with the database, and an architecture test proving replay has no path to a transport.
+3. **Make every failure visible and counted.** The blueprint says never drop data silently (section 12). The recorder counts every sample it could not keep and marks the session as having gaps. A full disk stops the recording with a reason instead of retrying forever. Recovery checks the records against the last checkpoint and says `Recovered` or `Corrupt`, never just "fine".
+4. **Let the database refuse bad data too.** Recorded values are stored in typed columns with range checks, so a bug upstream cannot store a latitude of 95. This is a deliberate change from the JSON payload sketched in blueprint 8.2 (see Deviations).
+5. **Keep open decisions open.** No real protocol, video source or codec has been chosen. Exports use formats this project defines and documents, video uses a test pattern, and new limits are labelled provisional in ADR-0011.
+6. **Use tests to find real bugs, not to confirm the design.** The slow-disk test found a lock-starvation bug (see below), which changed the recorder's design.
+
+### Changes and justification
+
+**Domain**
+
+| File | What | Why |
+|---|---|---|
+| `FlightSessions/FlightSession.cs` | Record and drop counts, end reason, `HasGaps`; `Checkpoint` (only while recording, counts never go down); `MarkRecovered(count)` refuses fewer records than the checkpoint | LOG-003, LOG-004. Recovery must not claim more than it can prove |
+| `FlightSessions/FlightRecord.cs` | Record, summary and history query types; the query refuses a date range that ends before it starts | LOG-002, LOG-005; bad filters never reach SQL |
+| `Geofences/Geofence.cs` | Inclusion and exclusion polygons; ring checks (closed, 3+ distinct corners, at most 180° of longitude, 10,000 points, 100 holes); every edit bumps the version | GEO-001, GEO-005. The antimeridian is refused with a clear message instead of being drawn the wrong way round the globe |
+| `Media/MediaFile.cs` | Media metadata; paths must stay inside the Media folder | Blueprint 11.2: untrusted paths are confined |
+| `Telemetry/TelemetrySample.cs` | `RejectedFields` and `WithoutFields` | Invalid values are removed before anything stores or forwards them |
+| `Missions/Validation/*` | Fingerprint includes each geofence's id and version; rule set `trigun-mission-rules/2` | Editing a geofence must withdraw readiness |
+| `Security/*` | `ExportFlightData`, `ConnectVideoSources`, `ViewDiagnostics` | Deny by default for every new use case |
+
+**Application**
+
+| File | What | Why |
+|---|---|---|
+| `FlightLogs/FlightRecorder.cs` | Own bounded queue, batched writes that checkpoint, busy retries, full-disk stop, bounded stop flush, fair lock sharing | LOG-001 to LOG-003, blueprint 12. Never blocks the receive loop |
+| `FlightLogs/FlightSessionRecoveryService.cs` | After marking sessions `Interrupted`, checks their records and marks them `Recovered` or `Corrupt`, audited | LOG-004 |
+| `FlightLogs/FlightHistoryService.cs` | Search, summary, paged records, media attach | LOG-005 (summaries), LOG-007 (history) |
+| `FlightLogs/FlightExportService.cs`, `FlightFileFormat.cs` | CSV and native exports with SHA-256 sidecars; verification | LOG-006, LOG-008. The hash is taken from the file on disk, not from memory |
+| `Replay/SessionReplay.cs` | Ordered, paced, pausable replay on its own clock; frames marked as replay | Blueprint 7.7; replay must never command |
+| `Missions/GeofenceService.cs`, `GeofenceChecks.cs` | Geofence CRUD with refusals audited; mission checks for waypoints and legs, each with a planning-only disclaimer | GEO-002 to GEO-004 |
+| `Video/VideoStreamMonitor.cs` | Receive-only stream with bounded frames, health, stall detection and reconnects; recording refused | VID-001 to VID-005 |
+| `Diagnostics/DiagnosticsService.cs` | One snapshot with plain warnings | Blueprint 12 observability |
+| `Audit/AuditQueryService.cs` | Filtered search | The blueprint's AuditService: "append and query authorised audit events" |
+| `Telemetry/TelemetryConnectionManager.cs` | Per-subscriber queue size and drop count; publishes the sample without invalid fields | So the recorder never stores a value that failed validation |
+| `Settings/*` | Recording, Video and Diagnostics sections, range-checked at startup | Provisional defaults listed in ADR-0011 |
+
+**Infrastructure**
+
+| File | What | Why |
+|---|---|---|
+| `Persistence/Migrations/0004_flight_data.sql` | `telemetry_records`, `geofences`, `media_files`, new session columns, audit index | All STRICT with CHECKs, same conventions as earlier phases |
+| `Persistence/Repositories/*` | Record, geofence and media repositories; session search; audit search matched with `substr` | Constant SQL only. `LIKE` would treat `%` and `_` in a filter as wildcards |
+| `Persistence/Sqlite/SqliteErrors.cs` | `SQLITE_FULL` maps to `StorageFull` | So the recorder can tell a full disk from other failures |
+| `FileStorage/ManagedFileStore.cs` | Confined paths (backslashes treated as separators on every OS), links refused, write to a temp file then move without overwriting | Exports never replace an existing file and are never half-written |
+| `FileStorage/StorageHealthProbe.cs` | Free and total space, database size | Low-disk warning |
+| `Gis/NtsGeometryService.cs` | Polygon validity with readable reasons, point location, leg checks | Uses the NetTopologySuite already approved in Phase 4 |
+| `Video/TestPatternVideoProvider.cs` | 64×48 test pattern with fault injection | No hardware or codec needed for tests |
+
+**Packages:** none added.
+
+**Tests** (474 in total, up from 378)
+
+| Area | Covers |
+|---|---|
+| Recorder (12) | Contiguous indexes and audit; rejected fields stored as null; one recording at a time; unknown vehicle and Viewer refused; slow disk counts overflow and keeps receiving; full disk keeps 30 records and marks `storage_full`; busy database retried without loss; real `SQLITE_FULL` maps to StorageFull; crash recovered past the checkpoint; gaps and short counts marked `Corrupt`; the database refuses impossible values |
+| Export and history (18) | CSV and native round trips equal the stored records (2,346 records, across export pages); checksum verified, then tampering, malformed and missing sidecars detected; paths outside Exports refused; no overwrite; formula escaping; recording sessions refused; Analyst may export, Viewer may not; audit; SQL summaries; search filters and paging; media confinement in the service and in the database; audit search with literal wildcards |
+| Replay (9) | Sender-time order with index tie-break; long gaps shortened; pause and resume; speed limits; freshness in recorded time; permission and audit |
+| Geofences (13) | Inside, outside, edge and hole; leg checks; bow-tie and stray hole refused with reasons; open, degenerate and antimeridian rings refused; save and reload; version bumps; mission errors for inside, crossing and outside-inclusion; a geofence edit withdraws readiness; Viewer cannot edit |
+| Video and diagnostics (9) | Streaming with frame rate and age; decode errors and drops counted; stall then reconnect; Faulted after the retry budget; reconnect after a drop; provider allow-list and permissions; recording refused; diagnostics warnings; real storage probe |
+| Domain, settings, architecture | Checkpoint and recovery rules; `WithoutFields`; geofence and media path rules; new settings ranges; replay has no transport path; video interfaces are receive-only |
+
+**Docs:** ADR-0011 (new, Proposed). `docs/formats/trigun-flight-v1.md` and `docs/formats/flight-csv-v1.md` (new). DATABASE.md describes schema version 4 and the new recovery outcomes. COMPATIBILITY.md lists exports and video sources. The ADR-0009 matrix gains the new permissions. ADR-0006 row 7, README, ARCHITECTURE, the ADR index and `config/appsettings.json` updated.
+
+### Bugs found while testing
+
+- **A slow disk could lock everyone else out of the database.** With a backlog, the recorder took the write lock again as soon as it committed. SQLite's busy wait sleeps between tries, so other connections almost never got in, and the stop request itself timed out after 30 s. The writer now pauses after each batch for as long as that batch took, which keeps it to about half of the lock time. The slow-disk test passes repeatedly.
+- **Paths with `..\` were not refused on Linux,** because `\` is an ordinary character in Linux file names. The file store now treats `\` as a separator on every OS, so tests on Linux check the same thing Windows enforces.
+- **A test helper used `PRAGMA max_page_count` on a temporary table,** which limits only the main database, so no error was raised. The test now fills a main-database table. This was a test bug, not a product bug.
+
+### Verification
+
+- Linux: Release build of all projects with 0 warnings and 0 errors; `dotnet format --severity warn --verify-no-changes` clean; 474 of 474 tests passed, and the infrastructure suite passed 8 more runs in a row.
+- Windows CI: see the PR checks.
+- Not verified: there is still no UI for these features (Phase 6), and video has only been tested with the test pattern.
+
+### Deviations from the blueprint
+
+- **Typed columns instead of `payload_json`** for telemetry records (blueprint 8.2). The reasons are database range checks and SQL summaries. The cost is a migration when a protocol adds a field.
+- **Exports go to `Flights\Exports`** inside the managed data folder, not to a folder the user picks. A "save as" copy belongs with the UI in Phase 6.
+- **Video has no codec.** Real sources and recording need an owner decision (ADR-0006 item 7) and a licence review.
+- **Replay reads from the database,** not from export files. Importing an export back into the database is not built yet.
+
+### Open items
+
+- Owner to confirm ADR-0011: the export formats, provisional limits and new permissions.
+- Still open from before: ADR-0010 formats and defaults, the ADR-0009 role matrix and recovery method, and the licence choice (Entry 4).
+- Next: Phase 6 (frontend implementation), after the owner's go-ahead.
