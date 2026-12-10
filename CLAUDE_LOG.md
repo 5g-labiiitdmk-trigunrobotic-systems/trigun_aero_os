@@ -532,3 +532,65 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 - Owner to name the autopilot (ArduPilot, PX4 or other) so the flight-command safety specification can be written.
 - Owner to confirm ADR-0012 (automatic admin sign-in for everyone on the PC, vector map, display thresholds).
 - Still open: ADR-0010 and ADR-0011 confirmations, ADR-0009 recovery method, and the licence (on hold by the owner's request).
+
+## Entry 8: Phase 7 (testing and debugging)
+
+**Date:** 2026-12-10 · **PR:** see the Phase 7 pull request · **Asked for:** "merge and move to next", relayed as: PR 4 was already merged, so this is the go-ahead for Phase 7; leave the flight-control buttons disabled because the autopilot is still unanswered
+
+### Approach
+
+1. **Measure before writing tests.** Line coverage across Domain, Application and Infrastructure was 89.6 %. The gaps that mattered were sign-in edge cases, user administration, backup and restore through the application, and the service wiring (0 %: no test ever built the real container). Tests went there first, not to lines that are easy to cover.
+2. **Test the application as it is really put together.** New tests build every Application and Infrastructure service from real settings and a real data folder, then start, use, crash and restart it. The UI automation test goes further: it starts the desktop's own composition root and window, and drives every screen.
+3. **Treat outside files as hostile.** Each reader got hand-written cases for its rules, plus 400 seeded random mutations of a valid file. Seeds are fixed so any failure reproduces.
+4. **Run the simulator long and fast.** Ten times the production telemetry rate, with a display reader competing with the recorder, then the recording replayed. Lost samples, stalls and memory growth all fail the run.
+5. **Fix what the tests find, and keep the test.** Each of the five defects has a test that fails without its fix (see `docs/testing/DEFECTS.md`).
+
+### Defects fixed
+
+| ID | Summary | Fix |
+|---|---|---|
+| D-1 (High) | A second copy of the app (for example another Windows user) treated the first copy's live recording and sign-in as crash leftovers and closed them | `DataFolderLock`: one running copy per data folder (ADR-0013); the admin tool also refuses while the app is open |
+| D-2 | Replay at high speed silently skipped most frames (1,024 of 4,988) | Replay waits for its reader instead of dropping |
+| D-3 | `async void` exit handler: the process could end before the recording was finished and the sign-in closed | `AppShutdown`, waited for (bounded) at exit |
+| D-4 | Screens skipped loading the item they selected on opening (Analytics, Mission Control, Mission Planner, Geofence, Data & Media) | `RunWhenFreeAsync` runs follow-up work after the current work instead of dropping it |
+| D-5 | Empty mission file reported with parser jargon | Checked before parsing |
+
+### Changes and why
+
+| File | What | Why |
+|---|---|---|
+| `Infrastructure/FileStorage/DataFolderLock.cs`, `Application/Abstractions/Files/ApplicationAlreadyRunningException.cs` | Exclusive lock on `Data\instance.lock`, released by the OS on exit or crash | D-1 |
+| `Desktop/Composition/HostFactory.cs`, `App.xaml.cs`, `AdminTool/Program.cs` | Take the lock; plain message when another copy runs | D-1 |
+| `Desktop/Composition/AppStartup.cs`, `AppShutdown.cs` | Start-up and shutdown steps in one place; exit waits for shutdown | D-3, and so the UI test starts the app exactly as users do |
+| `Application/Replay/SessionReplay.cs` | Bounded queue now waits; `Dropped` removed (always zero now) | D-2 |
+| `Desktop/ViewModels/Pages/PageViewModel.cs` and five pages | `RunWhenFreeAsync` for selection-driven loading | D-4 |
+| `Application/Missions/MissionFileFormat.cs` | Empty-file check | D-5 |
+| `Desktop.csproj` | `InternalsVisibleTo` the desktop tests | The UI test uses the internal composition root |
+| `Directory.Build.props` | Version 0.7.0, informational 0.7.0-rc.1 | Release candidate (blueprint 19 deliverable) |
+| `.github/workflows/ci.yml` | Publishes the app and admin tool with a `SHA256SUMS.txt` as the `TrigunAeroOS-release-candidate` artifact | Release candidate; unsigned, no installer until Phase 9 |
+| `Directory.Packages.props`, infrastructure test project | `Microsoft.Extensions.DependencyInjection` (test only, already shipped with the app through Hosting) | The composition tests build the real container |
+
+**Tests** (559 in total, up from 496: 544 run on every OS, 15 only on Windows)
+
+| Area | Covers |
+|---|---|
+| Security edge cases (12) | Password reset ends sessions, clears lockout and forces a change; policy and permission on reset; resetting your own password; manual lock; lock/exit/unlock with no session; lockout from the lock screen; deactivated while locked; unlock after the absolute timeout; exit ends the session; same or wrong current password; demotion and idempotent changes; unknown users |
+| Composed application (6) | Every registration builds; start-up creates the database and signs in automatically; crash while recording, second copy refused, restart recovers, export verifies; lock released on normal exit; backup and restore through the application; backup needs permission |
+| Malformed input (39) | Mission files (13 broken cases, too many waypoints, 100,000-deep nesting, 400 mutations); native and CSV flight files (headers, order, counts, columns, numbers, 800 mutations); GeoJSON (11 broken cases, missing and oversized files, 400 mutations) |
+| Damaged replay files (3) | Seeded byte damage through the real reader and pipeline: intact frames play, damage is counted, nothing out of range gets through |
+| Simulator soak (2) | Sustained 10× rate with recording and a display reader, then full replay in order; sustained bad input |
+| UI automation (1, Windows) | The real app through every screen, recording, export, close and restart; fails on any WPF binding error |
+
+**Docs:** `docs/testing/TEST_REPORT.md` and `docs/testing/DEFECTS.md` (new); ADR-0013 (new, Accepted); README, ARCHITECTURE and the ADR index updated.
+
+### Verification
+
+- Linux: build of all projects with 0 warnings and 0 errors; format check clean; 544 of 544 tests passed; the soak test also passed a 300-second run (99,524 records, nothing lost, no memory growth).
+- Windows CI: runs all 559, including the UI automation test, and publishes the release candidate. See the PR checks.
+- Not verified: how the screens look to a person, accessibility and scaling, file dialogs, and the Windows elevation check (known issues K-7 to K-9).
+
+### Open items
+
+- Owner to approve the known issues in `docs/testing/DEFECTS.md` (blueprint 19 acceptance for Phase 7).
+- Owner to name the autopilot, for the flight-command safety specification.
+- Still open: ADR-0009 to ADR-0012 confirmations; the licence is on hold at the owner's request.

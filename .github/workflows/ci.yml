@@ -53,6 +53,20 @@ jobs:
           $report | Write-Host
           if ($report -match 'has the following vulnerable packages') { throw 'Vulnerable packages found.' }
 
+      - name: Publish release candidate (unsigned, no installer until Phase 9)
+        run: |
+          dotnet publish src/TrigunAeroOS.Desktop/TrigunAeroOS.Desktop.csproj --configuration Release --no-build --output artifacts/TrigunAeroOS
+          dotnet publish src/TrigunAeroOS.AdminTool/TrigunAeroOS.AdminTool.csproj --configuration Release --no-build --output artifacts/TrigunAeroOS
+          Get-ChildItem artifacts/TrigunAeroOS -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content artifacts/SHA256SUMS.txt
+          Move-Item artifacts/SHA256SUMS.txt artifacts/TrigunAeroOS/
+
+      - name: Upload release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrigunAeroOS-release-candidate
+          path: artifacts/TrigunAeroOS/
+          if-no-files-found: error
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

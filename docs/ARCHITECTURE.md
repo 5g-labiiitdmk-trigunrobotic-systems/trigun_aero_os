@@ -88,6 +88,13 @@ See [ADR-0011](DECISIONS/0011-flight-data-replay-geofences-video.md).
 
 See [ADR-0012](DECISIONS/0012-desktop-ui-from-owner-mockup.md).
 
+**Phase 7**
+
+- **One running copy** (`Infrastructure/FileStorage/DataFolderLock`): the data folder is locked while the app runs ([ADR-0013](DECISIONS/0013-one-running-copy-per-data-folder.md)).
+- **Start-up and shutdown** (`Desktop/Composition/AppStartup`, `AppShutdown`): shared by the app and its UI automation test; the exit handler waits for shutdown to finish.
+- **Replay backpressure:** replay waits for its reader instead of dropping frames.
+- **Tests:** [test report](testing/TEST_REPORT.md) and [defect list](testing/DEFECTS.md).
+
 ## What comes next
 
-The flight-command safety specification, once the owner names the autopilot. Phase 7 (blueprint section 19) starts only after owner approval.
+The flight-command safety specification, once the owner names the autopilot. Phase 8 (security and performance, blueprint section 19) starts only after owner approval.

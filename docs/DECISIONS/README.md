@@ -14,5 +14,6 @@
 | [0010](0010-core-functionality-design.md) | Core functionality without a chosen vehicle protocol | **Proposed, awaiting owner** |
 | [0011](0011-flight-data-replay-geofences-video.md) | Flight data, replay, geofences and video (Phase 5) | **Proposed, awaiting owner** |
 | [0012](0012-desktop-ui-from-owner-mockup.md) | Desktop UI from the owner's mockup (Phase 6) | **Proposed, awaiting owner** |
+| [0013](0013-one-running-copy-per-data-folder.md) | One running copy per data folder | Accepted |
 
 Copy [`template.md`](template.md) for a new record. Number sequentially and never reuse a number; supersede instead of editing an accepted decision.
