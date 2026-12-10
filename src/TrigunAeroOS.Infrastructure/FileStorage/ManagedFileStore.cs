@@ -86,7 +86,8 @@ internal sealed class ManagedFileStore(AppDataPaths paths) : IManagedFileStore
             throw new ArgumentException("The path must be a plain relative path inside the managed folder.", nameof(relativePath));
         }
 
-        var full = Path.GetFullPath(Path.Combine(root, relativePath));
+        // Treat '\' as a separator on every OS, so "..\x" is refused on Linux test runs as on Windows.
+        var full = Path.GetFullPath(Path.Combine(root, relativePath.Replace('\\', '/')));
         var rootWithSeparator = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!full.StartsWith(rootWithSeparator, comparison))

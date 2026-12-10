@@ -97,4 +97,41 @@ public sealed class LayeringTests
             Assert.DoesNotContain(methods, m => suspicious.Any(s => m.StartsWith(s, StringComparison.Ordinal)));
         }
     }
+
+    [Fact]
+    public void Replay_has_no_path_to_a_transport_or_the_live_connection()
+    {
+        // Phase 5 acceptance: replay cannot issue commands. It cannot even hold a live link.
+        var forbidden = new[]
+        {
+            typeof(TrigunAeroOS.Application.Abstractions.Telemetry.ITelemetryTransport),
+            typeof(TrigunAeroOS.Application.Telemetry.TelemetryConnectionManager),
+        };
+        var replayTypes = ApplicationLayer.GetTypes()
+            .Where(t => t.Namespace == "TrigunAeroOS.Application.Replay")
+            .ToList();
+        Assert.NotEmpty(replayTypes);
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        foreach (var type in replayTypes)
+        {
+            var used = type.GetFields(all).Select(f => f.FieldType)
+                .Concat(type.GetProperties(all).Select(p => p.PropertyType))
+                .Concat(type.GetConstructors(all).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType))
+                .Concat(type.GetMethods(all).SelectMany(m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType)));
+            foreach (var t in used)
+            {
+                Assert.DoesNotContain(t, forbidden);
+            }
+        }
+    }
+
+    [Fact]
+    public void Video_providers_are_receive_only()
+    {
+        // VID-001: no camera, gimbal or payload control.
+        var provider = typeof(TrigunAeroOS.Application.Abstractions.Video.IVideoProvider);
+        var feed = typeof(TrigunAeroOS.Application.Abstractions.Video.IVideoFeed);
+        Assert.Equal(["Capabilities", "Name", "OpenAsync", "get_Capabilities", "get_Name"], provider.GetMethods().Select(m => m.Name).Concat(provider.GetProperties().Select(p => p.Name)).Order(StringComparer.Ordinal));
+        Assert.Equal(["ReadFrameAsync"], feed.GetMethods().Select(m => m.Name));
+    }
 }

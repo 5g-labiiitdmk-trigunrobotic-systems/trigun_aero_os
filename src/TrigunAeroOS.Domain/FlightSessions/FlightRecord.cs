@@ -29,7 +29,10 @@ public sealed record FlightSessionSummary(
     public TimeSpan? Duration => FirstReceivedAtUtc is { } first && LastReceivedAtUtc is { } last ? last - first : null;
 }
 
-/// <summary>Filters for the flight history list. All are optional; dates apply to the start time.</summary>
+/// <summary>
+/// Filters for the flight history list. All are optional; dates apply to the start time, and the
+/// range includes <see cref="StartedFromUtc"/> but not <see cref="StartedToUtc"/>.
+/// </summary>
 public sealed record FlightSessionQuery
 {
     public Guid? VehicleId { get; init; }
