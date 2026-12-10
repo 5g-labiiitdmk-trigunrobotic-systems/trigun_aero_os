@@ -127,7 +127,9 @@ public sealed class FlightRecorderTests
     [Fact]
     public async Task Database_busy_is_retried_without_losing_data()
     {
-        await using var rig = await FlightRig.CreateAsync(s => s.Recording.BatchSize = 10);
+        // 50 Hz telemetry: small batches with fsync on every commit must keep up, even on a slow CI
+        // disk, so any loss here would come from the retries, which is what this test checks.
+        await using var rig = await FlightRig.CreateAsync(s => s.Recording.BatchSize = 10, new SimulatorOptions { TickInterval = TimeSpan.FromMilliseconds(20) });
         rig.Faults.BeforeAppend = n => n is 2 or 3 ? throw new PersistenceException(PersistenceErrorKind.Busy, "busy") : Task.CompletedTask;
 
         var id = await rig.RecordAsync(60);

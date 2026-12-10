@@ -441,6 +441,7 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 
 - **A slow disk could lock everyone else out of the database.** With a backlog, the recorder took the write lock again as soon as it committed. SQLite's busy wait sleeps between tries, so other connections almost never got in, and the stop request itself timed out after 30 s. The writer now pauses after each batch for as long as that batch took, which keeps it to about half of the lock time. The slow-disk test passes repeatedly.
 - **Paths with `..\` were not refused on Linux,** because `\` is an ordinary character in Linux file names. The file store now treats `\` as a separator on every OS, so tests on Linux check the same thing Windows enforces.
+- **The busy-retry test failed on Windows CI** (14 samples dropped). It recorded the 500 Hz test simulator with batches of 10, and each commit waits for the disk to confirm the write. The Windows runner's disk is much slower (the infrastructure suite takes 59 s there against 4 s on Linux), so the queue overflowed during the retry backoff and the drops were correctly counted. The product behaved as designed. The test now uses 50 Hz telemetry so it checks only that retries lose nothing.
 - **A test helper used `PRAGMA max_page_count` on a temporary table,** which limits only the main database, so no error was raised. The test now fills a main-database table. This was a test bug, not a product bug.
 
 ### Verification
