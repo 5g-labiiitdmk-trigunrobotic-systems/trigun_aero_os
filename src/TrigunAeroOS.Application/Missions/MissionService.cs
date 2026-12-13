@@ -138,14 +138,14 @@ public sealed class MissionService(IUnitOfWorkFactory unitOfWorkFactory, Authori
 
         if (!string.Equals(latest.RuleSetVersion, MissionValidator.RuleSetVersion, StringComparison.Ordinal))
         {
-            return new MissionReadiness(false, "Validation rules have changed since the last check. Validate again.", latest);
+            return new MissionReadiness(false, "Validation rules have changed since the last check. Run the check again.", latest);
         }
 
         var vehicle = await LoadVehicleAsync(uow, mission, cancellationToken).ConfigureAwait(false);
         var geofences = await uow.Geofences.ListByMissionAsync(mission.Id, cancellationToken).ConfigureAwait(false);
         if (!string.Equals(latest.ContentHash, MissionFingerprint.Compute(mission, vehicle, geofences), StringComparison.Ordinal))
         {
-            return new MissionReadiness(false, "The mission, its geofences or its vehicle limits changed after the last check. Validate again.", latest);
+            return new MissionReadiness(false, "The mission, its geofences or its vehicle limits changed after the last check. Run the check again.", latest);
         }
 
         return latest.IsValid

@@ -28,6 +28,17 @@
         <Setter Property="Margin" Value="3" />
     </Style>
 
+    <!-- Tile label and value: one line each, cut with an ellipsis instead of breaking words. -->
+    <Style x:Key="TileLabel" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="TileValue" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+
     <Style x:Key="PageMessage" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
@@ -46,9 +57,9 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="1.15*" />
-                    <ColumnDefinition Width="0.95*" />
+                    <ColumnDefinition Width="1.6*" MinWidth="300" />
+                    <ColumnDefinition Width="1.25*" MinWidth="250" />
+                    <ColumnDefinition Width="1*" MinWidth="210" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.ColumnSpan="3" Margin="6,0,6,6">
@@ -65,22 +76,29 @@
                 <StackPanel Grid.Row="1" Grid.Column="1">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <Border DockPanel.Dock="Right" CornerRadius="8" Padding="8,2"
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
+                                         Fill="{Binding Live.Link.Tone, Converter={StaticResource ToneToBrush}}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource CardTitle}" Margin="0,0,10,0" VerticalAlignment="Center" Text="Vehicle" />
+                                <Border Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="8" Padding="8,2"
                                         Background="{Binding Live.Link.Tone, Converter={StaticResource ToneToSoftBrush}}">
-                                    <TextBlock Text="{Binding Live.VehicleState}" FontWeight="SemiBold"
+                                    <TextBlock Text="{Binding Live.VehicleState}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Live.VehicleState}"
                                                Foreground="{Binding Live.Link.Tone, Converter={StaticResource ToneToBrush}}" />
                                 </Border>
-                                <Ellipse Width="10" Height="10" Margin="0,0,8,0" Fill="{Binding Live.Link.Tone, Converter={StaticResource ToneToBrush}}" />
-                                <TextBlock Style="{StaticResource CardTitle}" Margin="0" Text="Vehicle" />
-                            </DockPanel>
-                            <UniformGrid Columns="3">
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Altitude" /><TextBlock Style="{StaticResource Value}" Text="{Binding Live.AltitudeText}" /></StackPanel></Border>
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Ground speed" /><TextBlock Style="{StaticResource Value}" Text="{Binding Live.SpeedText}" /></StackPanel></Border>
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Distance (home)" /><TextBlock Style="{StaticResource Value}" Text="{Binding Live.DistanceText}" /></StackPanel></Border>
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Latitude" /><TextBlock Style="{StaticResource Value}" FontSize="15" Text="{Binding Live.LatitudeText}" /></StackPanel></Border>
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Longitude" /><TextBlock Style="{StaticResource Value}" FontSize="15" Text="{Binding Live.LongitudeText}" /></StackPanel></Border>
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource Muted}" Text="Battery" /><TextBlock Style="{StaticResource Value}" FontSize="15" Text="{Binding Live.BatteryText}" /></StackPanel></Border>
+                            </Grid>
+                            <UniformGrid Columns="2">
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Altitude" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.AltitudeText}" /></StackPanel></Border>
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Ground speed" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.SpeedText}" /></StackPanel></Border>
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Distance from home" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.DistanceText}" /></StackPanel></Border>
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Battery" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.BatteryText}" /></StackPanel></Border>
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Latitude" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.LatitudeText}" /></StackPanel></Border>
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Longitude" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.LongitudeText}" /></StackPanel></Border>
                             </UniformGrid>
                         </StackPanel>
                     </Border>
@@ -116,6 +134,7 @@
                                                 <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" HorizontalAlignment="Center"
                                                            Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" />
                                                 <TextBlock Text="{Binding Title}" HorizontalAlignment="Center" FontSize="12"
+                                                           TextWrapping="Wrap" TextAlignment="Center"
                                                            Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" />
                                             </StackPanel>
                                         </Button>
@@ -254,9 +273,9 @@
             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource PageMessage}" Text="{Binding Message}" />
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="1.4*" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="1.1*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Card}">
                     <DockPanel>
@@ -291,8 +310,8 @@
                         <DataGrid ItemsSource="{Binding Waypoints}" SelectedItem="{Binding SelectedWaypoint}" AutomationProperties.Name="Waypoints">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="#" Binding="{Binding Number}" IsReadOnly="True" />
-                                <DataGridTextColumn Header="Latitude" Binding="{Binding Latitude, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-                                <DataGridTextColumn Header="Longitude" Binding="{Binding Longitude, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                <DataGridTextColumn Header="Latitude" Binding="{Binding Latitude, UpdateSourceTrigger=PropertyChanged}" MinWidth="90" Width="*" />
+                                <DataGridTextColumn Header="Longitude" Binding="{Binding Longitude, UpdateSourceTrigger=PropertyChanged}" MinWidth="90" Width="*" />
                                 <DataGridTextColumn Header="Altitude (m)" Binding="{Binding Altitude, UpdateSourceTrigger=PropertyChanged}" />
                                 <DataGridComboBoxColumn Header="Reference" SelectedItemBinding="{Binding Reference}">
                                     <DataGridComboBoxColumn.ElementStyle>
@@ -551,6 +570,9 @@
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter"><Setter Property="Margin" Value="0,0,28,0" /></Style>
+                            </ItemsControl.ItemContainerStyle>
                         </ItemsControl>
                     </StackPanel>
                 </Border>

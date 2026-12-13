@@ -29,6 +29,12 @@ public sealed class MapView : FrameworkElement
     private static readonly Pen WhitePen = Freeze(new Pen(Brushes.White, 2));
     private static readonly Typeface LabelFace = new("Segoe UI");
 
+    public MapView()
+    {
+        // Everything is drawn by hand, so keep it inside the card.
+        ClipToBounds = true;
+    }
+
     public MapScene Scene
     {
         get => (MapScene)GetValue(SceneProperty);
@@ -127,7 +133,11 @@ public sealed class MapView : FrameworkElement
 
     private void DrawFooter(DrawingContext dc, MapProjection? projection)
     {
-        DrawText(dc, "No basemap: map tiles need an approved offline source", new Point(12, ActualHeight - 22), 11, Brushes.DimGray);
+        var notice = Text("No basemap: map tiles need an approved offline source", 11, Brushes.DimGray, FontWeights.Normal);
+        notice.MaxTextWidth = Math.Max(1, ActualWidth - 24);
+        notice.MaxLineCount = 1;
+        notice.Trimming = TextTrimming.CharacterEllipsis;
+        dc.DrawText(notice, new Point(12, ActualHeight - 22));
         if (projection is { MetersPerPixel: > 0 } p)
         {
             var meters = NiceLength(p.MetersPerPixel * 100);

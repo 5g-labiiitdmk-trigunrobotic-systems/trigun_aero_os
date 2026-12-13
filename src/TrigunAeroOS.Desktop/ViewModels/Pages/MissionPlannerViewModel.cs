@@ -148,7 +148,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
         }
 
         await LoadMissionAsync().ConfigureAwait(true);
-        Message = "Saved. Validate again before flying: any change withdraws readiness.";
+        Message = "Saved. Press Check again before flying: any change withdraws readiness.";
     });
 
     [RelayCommand]

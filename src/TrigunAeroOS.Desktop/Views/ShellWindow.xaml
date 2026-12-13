@@ -144,7 +144,6 @@
                         </TextBlock>
                         <TextBlock Style="{StaticResource Muted}" Text="UAV Ground Control Station" />
                     </StackPanel>
-                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Version, StringFormat=v{0}}" VerticalAlignment="Center" Margin="12,0,0,0" />
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
@@ -179,10 +178,11 @@
                             <TextBlock Text="{Binding WarningCount}" FontWeight="SemiBold" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Pill}" Background="{StaticResource AccentSoftBrush}">
+                    <Border Style="{StaticResource Pill}" Background="{StaticResource AccentSoftBrush}" Margin="4,0,0,0"
+                            ToolTip="{Binding UserText}" AutomationProperties.Name="{Binding UserText}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" />
-                            <TextBlock Text="{Binding UserText}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" MaxWidth="160" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -194,7 +194,7 @@
                 BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}">
-                    <Run Text="{Binding EnvironmentName, Mode=OneWay}" /><Run Text=" · .NET " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
+                    <Run Text="{Binding EnvironmentName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
                     <Ellipse Width="8" Height="8" Fill="{Binding Live.Link.Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />

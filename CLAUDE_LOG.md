@@ -598,3 +598,27 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 - Owner to approve the known issues in `docs/testing/DEFECTS.md` (blueprint 19 acceptance for Phase 7).
 - Owner to name the autopilot, for the flight-command safety specification.
 - Still open: ADR-0009 to ADR-0012 confirmations; the licence is on hold at the owner's request.
+
+## Entry 9: Layout fixes from the owner's screenshot review
+
+**Task:** The owner reviewed the Phase 7 screenshots and flagged alignment problems on Mission Control and in the header, and asked to hide the version text in the header.
+
+**Approach:** The CI screenshots show the window at about 1,080 pixels wide, close to the 1,100-pixel minimum, so every fix makes the screens fit at the minimum size rather than only at 1440 × 900. Only layout and wording changed. No behaviour changed.
+
+| Change | Why |
+|---|---|
+| Header: removed the version text (still on System Settings) | Owner asked to hide it. The long build version pushed the status pills and user chip off the right edge |
+| Header user chip shows only the display name, with name and role in the tooltip (new `ShellViewModel.UserName`) | "Local administrator · Administrator" was too wide and was cut off |
+| Status bar shows "Production · .NET 10.0.16" | The runtime description already starts with ".NET", so ".NET .NET" was printed |
+| Mission Control: column widths 1.6 / 1.25 / 1 with minimum widths; vehicle tiles in two columns; tile labels on one line with an ellipsis; "Distance (home)" renamed "Distance from home" | Three tiles per row were about 65 pixels wide, so labels broke mid-word ("Altitu de") and values were cut ("9.999") |
+| Mission Control: vehicle title and telemetry badge in a grid | The badge took the space and cut "Vehicle" to "Vehicl" |
+| Quick action labels wrap and centre | "Arm / Disarm" was cut off |
+| Map: the "No basemap" note is cut with an ellipsis, and the map clips its own drawing | The note ran outside the map card on Mission Planner and Analytics |
+| Mission Planner: column widths 220 / 1.4 / 1, minimum 90 pixels for Latitude and Longitude | The waypoint coordinates were cut to "10." and "9.9" |
+| Analytics summary: space between the two fact columns | Values ran into the next column's dot ("136●") |
+| Readiness messages say "Run the check again" / "Press Check again" | The button is called Check, not Validate. The "Not ready" seen on the planner screenshot is correct: the test adds a geofence after the check, and any change withdraws readiness |
+
+### Verification
+
+- Linux: build clean, format clean, Application, Architecture and Infrastructure tests pass.
+- Windows CI runs the UI automation test, which fails on any WPF binding error, and prints new screenshots into the job log.
