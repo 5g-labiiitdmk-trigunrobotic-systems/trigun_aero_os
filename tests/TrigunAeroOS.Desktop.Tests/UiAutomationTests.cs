@@ -50,6 +50,8 @@ public sealed class UiAutomationTests : IDisposable
             var window = host.Services.GetRequiredService<ShellWindow>();
             var shell = host.Services.GetRequiredService<ShellViewModel>();
             window.ShowActivated = false;
+            window.Width = 1440;
+            window.Height = 900;
             window.Show();
             await shell.InitializeAsync();
             await WpfThread.Settle();
@@ -72,6 +74,34 @@ public sealed class UiAutomationTests : IDisposable
             await fleet.CreateCommand.ExecuteAsync(null);
             Assert.Single(fleet.Vehicles);
 
+            // Mission Planner: a mission with a route around the simulator's home point.
+            var planner = await OpenAsync<MissionPlannerViewModel>(shell, Section.MissionPlanner);
+            planner.NewMissionName = "Area survey 1";
+            await planner.CreateCommand.ExecuteAsync(null);
+            await Settle(shell);
+            foreach (var (lat, lon) in new[] { (10.0, 20.0), (10.0015, 19.9995), (10.0022, 20.0018), (10.0004, 20.0026), (9.9988, 20.0012) })
+            {
+                planner.AddWaypointCommand.Execute(null);
+                var row = planner.Waypoints[^1];
+                row.Latitude = lat.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                row.Longitude = lon.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                row.Altitude = "60";
+                row.Speed = "8";
+            }
+
+            planner.SelectedVehicle = planner.Vehicles.FirstOrDefault();
+            await planner.SaveCommand.ExecuteAsync(null);
+            await planner.ValidateCommand.ExecuteAsync(null);
+            Assert.Equal(5, planner.Waypoints.Count);
+
+            // Geofence: an inclusion zone around the route.
+            var fences = await OpenAsync<GeofenceViewModel>(shell, Section.Geofence);
+            fences.Name = "Survey boundary";
+            fences.ZoneType = TrigunAeroOS.Domain.Geofences.GeofenceZoneType.Inclusion;
+            fences.Corners = "9.9975, 19.9980\n10.0035, 19.9980\n10.0035, 20.0040\n9.9975, 20.0040";
+            await fences.CreateCommand.ExecuteAsync(null);
+            Assert.Single(fences.Geofences);
+
             // Flight Operations: connect the simulator and record.
             var operations = await OpenAsync<FlightOperationsViewModel>(shell, Section.FlightOperations);
             await operations.ConnectCommand.ExecuteAsync(null);
@@ -93,6 +123,22 @@ public sealed class UiAutomationTests : IDisposable
             Assert.NotEqual(Display.Missing, shell.Live.LatitudeText);
             Assert.NotEmpty(shell.Live.AltitudeHistory);
             Assert.Equal("Active", shell.Live.Recording.Value);
+            await CaptureAsync(window, "01-mission-control");
+
+            // Live Feed with the test pattern, while the simulator is still flying.
+            var feed = await OpenAsync<LiveFeedViewModel>(shell, Section.LiveFeed);
+            await feed.ConnectCommand.ExecuteAsync(null);
+            for (var i = 0; i < 4; i++)
+            {
+                await Task.Delay(250);
+                await shell.TickAsync();
+            }
+
+            await CaptureAsync(window, "04-live-feed");
+            await OpenAsync(shell, Section.FlightOperations);
+            await shell.TickAsync();
+            await CaptureAsync(window, "03-flight-operations");
+            await feed.DisconnectCommand.ExecuteAsync(null);
 
             operations = await OpenAsync<FlightOperationsViewModel>(shell, Section.FlightOperations);
             await operations.StopRecordingCommand.ExecuteAsync(null);
@@ -111,6 +157,21 @@ public sealed class UiAutomationTests : IDisposable
             Assert.NotNull(analytics.SelectedSession);
             Assert.NotEmpty(analytics.Facts);
             Assert.NotEmpty(analytics.Altitudes);
+
+            // The remaining screens, with the data created above.
+            foreach (var (section, name) in new[]
+            {
+                (Section.MissionPlanner, "02-mission-planner"),
+                (Section.Fleet, "05-fleet"),
+                (Section.DataAndMedia, "06-data-and-media"),
+                (Section.Analytics, "07-analytics"),
+                (Section.Geofence, "08-geofence"),
+                (Section.SystemSettings, "09-system-settings"),
+            })
+            {
+                await OpenAsync(shell, section);
+                await CaptureAsync(window, name);
+            }
 
             // Close as a user does, then shut down the way the application does at exit.
             window.Close();
@@ -168,6 +229,50 @@ public sealed class UiAutomationTests : IDisposable
         }
 
         await WpfThread.Settle();
+    }
+
+    private static async Task Settle(ShellViewModel shell)
+    {
+        for (var i = 0; i < 20 && shell.CurrentPage?.IsBusy == true; i++)
+        {
+            await Task.Delay(50);
+        }
+
+        await WpfThread.Settle();
+    }
+
+    /// <summary>
+    /// Saves a PNG of the window when TRIGUN_SCREENSHOT_DIR is set (CI sets it), so the screens
+    /// can be reviewed without a Windows PC.
+    /// </summary>
+    private static async Task CaptureAsync(Window window, string name)
+    {
+        var directory = Environment.GetEnvironmentVariable("TRIGUN_SCREENSHOT_DIR");
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            return;
+        }
+
+        await WpfThread.Settle();
+        var root = (FrameworkElement)window.Content;
+        root.UpdateLayout();
+        var size = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+        var visual = new System.Windows.Media.DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(window.Background, null, size);
+            dc.DrawRectangle(new System.Windows.Media.VisualBrush(root), null, size);
+        }
+
+        const double Scale = 1.5;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)Math.Ceiling(size.Width * Scale), (int)Math.Ceiling(size.Height * Scale), 96 * Scale, 96 * Scale, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        Directory.CreateDirectory(directory);
+        await using var file = File.Create(Path.Combine(directory, name + ".png"));
+        encoder.Save(file);
     }
 
     private string WriteSettings()

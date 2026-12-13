@@ -46,6 +46,9 @@ jobs:
 
       - name: Test
         run: ./scripts/test.ps1 -Configuration Release -NoBuild
+        env:
+          # The UI automation test saves a screenshot of each screen here (uploaded with the test results).
+          TRIGUN_SCREENSHOT_DIR: ${{ github.workspace }}/TestResults/screenshots
 
       - name: Check for vulnerable packages
         run: |
