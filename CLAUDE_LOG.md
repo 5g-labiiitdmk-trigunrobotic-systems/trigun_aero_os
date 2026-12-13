@@ -610,7 +610,7 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 | Header: removed the version text (still on System Settings) | Owner asked to hide it. The long build version pushed the status pills and user chip off the right edge |
 | Header user chip shows only the display name, with name and role in the tooltip (new `ShellViewModel.UserName`) | "Local administrator · Administrator" was too wide and was cut off |
 | Status bar shows "Production · .NET 10.0.16" | The runtime description already starts with ".NET", so ".NET .NET" was printed |
-| Mission Control: column widths 1.6 / 1.25 / 1 with minimum widths; vehicle tiles in two columns; tile labels on one line with an ellipsis; "Distance (home)" renamed "Distance from home" | Three tiles per row were about 65 pixels wide, so labels broke mid-word ("Altitu de") and values were cut ("9.999") |
+| Mission Control: column widths 1.45 / 1.35 / 1 with minimum widths; vehicle tiles in two columns; tile labels on one line with an ellipsis; "Distance (home)" renamed "From home"; values 15 pt with the full value in a tooltip | Three tiles per row were about 65 pixels wide, so labels broke mid-word ("Altitu de") and values were cut ("9.999") |
 | Mission Control: vehicle title and telemetry badge in a grid | The badge took the space and cut "Vehicle" to "Vehicl" |
 | Quick action labels wrap and centre | "Arm / Disarm" was cut off |
 | Map: the "No basemap" note is cut with an ellipsis, and the map clips its own drawing | The note ran outside the map card on Mission Planner and Analytics |

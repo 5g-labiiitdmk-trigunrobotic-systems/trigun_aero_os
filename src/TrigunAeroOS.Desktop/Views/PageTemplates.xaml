@@ -24,7 +24,7 @@
     <Style x:Key="Tile" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource NeutralSoftBrush}" />
         <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="8,6" />
         <Setter Property="Margin" Value="3" />
     </Style>
 
@@ -34,8 +34,9 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style x:Key="TileValue" TargetType="TextBlock" BasedOn="{StaticResource Value}">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="15" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
@@ -57,8 +58,8 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.6*" MinWidth="300" />
-                    <ColumnDefinition Width="1.25*" MinWidth="250" />
+                    <ColumnDefinition Width="1.45*" MinWidth="280" />
+                    <ColumnDefinition Width="1.35*" MinWidth="260" />
                     <ColumnDefinition Width="1*" MinWidth="210" />
                 </Grid.ColumnDefinitions>
 
@@ -95,7 +96,7 @@
                             <UniformGrid Columns="2">
                                 <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Altitude" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.AltitudeText}" /></StackPanel></Border>
                                 <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Ground speed" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.SpeedText}" /></StackPanel></Border>
-                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Distance from home" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.DistanceText}" /></StackPanel></Border>
+                                <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="From home" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.DistanceText}" /></StackPanel></Border>
                                 <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Battery" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.BatteryText}" /></StackPanel></Border>
                                 <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Latitude" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.LatitudeText}" /></StackPanel></Border>
                                 <Border Style="{StaticResource Tile}"><StackPanel><TextBlock Style="{StaticResource TileLabel}" Text="Longitude" /><TextBlock Style="{StaticResource TileValue}" Text="{Binding Live.LongitudeText}" /></StackPanel></Border>
