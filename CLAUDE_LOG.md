@@ -654,7 +654,7 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 
 ### Open items
 
-- Owner to choose how to handle the design's features that do not exist yet (decision card of 2026-12-15).
+- Decided 2026-12-15: the owner chose "Exact look, real data only" for the design's features that do not exist yet (ADR-0014 decision 5).
 - Owner to confirm ADR-0014; the autopilot choice for the safety specification is still open.
 
 ### Fixes after the first Windows screenshots

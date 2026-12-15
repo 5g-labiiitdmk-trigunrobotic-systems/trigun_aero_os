@@ -17,7 +17,7 @@ The design also shows features the application does not have yet: MAVLink and se
 2. **Two palettes with the same keys.** `Themes/Palette.Dark.xaml` and `Themes/Palette.Light.xaml` hold only `Brush.*` colours with identical keys. `ThemeManager` swaps the merged dictionary at run time, so every palette colour is read with `DynamicResource`. Architecture tests check that both palettes define the same keys and that no XAML reads a palette brush with `StaticResource`. Hand-drawn controls (map, PFD, charts, meters) read brushes when they draw and redraw on a theme change.
 3. **The theme is a per-user preference.** Settings offers Dark, Light and "Match Windows". The choice, and whether the rail is collapsed, are saved per Windows user in `Settings/Preferences/<user>.json` under the data root (ADR-0007), through the new `IUserPreferenceStore`. A damaged file reads as empty. Dark is the default.
 4. **Fonts and icons.** IBM Plex Sans and IBM Plex Mono (SIL Open Font License 1.1, a permissive licence that allows bundling) are embedded; the licence text ships beside the program. Telemetry numbers use Plex Mono. The design's line icons are stored as vector geometry and drawn by one `IconView` control.
-5. **Only real data is shown (provisional, asked on the decision card of 2026-12-15).** Parts of the design with nothing behind them are drawn in place but disabled, or show "—", with a tooltip that says why. Nothing is invented. This covers satellite and terrain map modes, MODE and ARMED in the status strip, link settings other than the test protocol, and density settings.
+5. **Only real data is shown (owner chose "Exact look, real data only" on 2026-12-15).** Parts of the design with nothing behind them are drawn in place but disabled, or show "—", with a tooltip that says why. Nothing is invented. This covers satellite and terrain map modes, MODE and ARMED in the status strip, link settings other than the test protocol, and density settings.
 6. **Flight controls keep ADR-0012 decision 3.** The control strip (Arm, Takeoff, Land, RTL, Pause, ABORT) uses a dashed "unavailable" style, is disabled, and carries the safety-specification tooltip. The abort and RTL confirmation dialogs are not built until the specification is approved.
 
 ## Consequences
@@ -28,5 +28,4 @@ The design also shows features the application does not have yet: MAVLink and se
 
 ## Owner confirmation needed
 
-- Decision 5: whether the missing features should be built in follow-up tasks or left out of the screens.
 - Decision 3: whether the theme should be per Windows user (as built) or one setting for the whole PC.
