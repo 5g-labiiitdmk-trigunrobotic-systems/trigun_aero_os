@@ -171,11 +171,11 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Bottom-left: flight-control strip and cursor readout, kept clear of the right column -->
+                <!-- Bottom-left: flight-control strip, kept clear of the right column -->
                 <Grid HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="10,0,316,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MaxWidth="660" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource Panel}" AutomationProperties.Name="Flight control">
                         <DockPanel>
@@ -217,14 +217,16 @@
                             </Grid>
                         </DockPanel>
                     </Border>
-                    <Border Grid.Column="1" Style="{StaticResource Panel}" Height="26" Padding="10,0" Margin="10,0,0,0" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                            Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="CURSOR" Margin="0,0,8,0" />
-                            <TextBlock Style="{StaticResource Num}" Text="{Binding CursorText, ElementName=Map}" />
-                        </StackPanel>
-                    </Border>
                 </Grid>
+
+                <!-- Cursor position, top right of the map (bottom right is the control strip's on a narrow window) -->
+                <Border Style="{StaticResource Panel}" Height="26" Padding="10,0" Margin="0,48,316,0" VerticalAlignment="Top" HorizontalAlignment="Right"
+                        Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="CURSOR" Margin="0,0,8,0" />
+                        <TextBlock Style="{StaticResource Num}" Text="{Binding CursorText, ElementName=Map}" />
+                    </StackPanel>
+                </Border>
 
                 <!-- Right column: flight display, telemetry, video (or map), messages -->
                 <Grid Width="296" HorizontalAlignment="Right" Margin="0,10,10,10">
@@ -337,8 +339,10 @@
                                            Visibility="{Binding IsVideoSwapped, Converter={StaticResource BoolToVisibility}}" />
                                 <Grid Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
                                     <Image Source="{Binding Live.VideoImage}" Stretch="Uniform" />
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="220"
-                                                Visibility="{Binding Live.VideoImage, Converter={StaticResource NotNullToCollapsed}}">
+                                    <!-- Scales down on a short window instead of being cut off. -->
+                                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="8"
+                                             Visibility="{Binding Live.VideoImage, Converter={StaticResource NotNullToCollapsed}}">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="220">
                                         <c:IconView Icon="{StaticResource Icon.NoVideo}" Width="22" Height="22" Foreground="{DynamicResource Brush.Text.Tertiary}" />
                                         <TextBlock Text="No video source" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0" />
                                         <TextBlock Style="{StaticResource Text.Small}" TextAlignment="Center" LineHeight="16" Margin="0,4,0,0"
@@ -350,6 +354,7 @@
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
+                                    </Viewbox>
                                 </Grid>
                             </Grid>
                         </DockPanel>

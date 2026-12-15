@@ -19,7 +19,7 @@ namespace TrigunAeroOS.Desktop.Controls;
 public sealed class MapView : FrameworkElement
 {
     public static readonly DependencyProperty SceneProperty = DependencyProperty.Register(
-        nameof(Scene), typeof(MapScene), typeof(MapView), new FrameworkPropertyMetadata(MapScene.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
+        nameof(Scene), typeof(MapScene), typeof(MapView), new FrameworkPropertyMetadata(MapScene.Empty, FrameworkPropertyMetadataOptions.AffectsRender, (_, _) => CommandManager.InvalidateRequerySuggested()));
 
     /// <summary>Space kept clear at the bottom-left for the scale bar (above an overlay such as the flight-control strip).</summary>
     public static readonly DependencyProperty ScaleBarBottomProperty = DependencyProperty.Register(
