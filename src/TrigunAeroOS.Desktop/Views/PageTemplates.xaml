@@ -339,14 +339,12 @@
                                            Visibility="{Binding IsVideoSwapped, Converter={StaticResource BoolToVisibility}}" />
                                 <Grid Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
                                     <Image Source="{Binding Live.VideoImage}" Stretch="Uniform" />
-                                    <!-- Scales down on a short window instead of being cut off. -->
-                                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="8"
-                                             Visibility="{Binding Live.VideoImage, Converter={StaticResource NotNullToCollapsed}}">
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="220">
+                                    <!-- Kept short (details in the tooltip) so it fits when a short window shrinks this panel. -->
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="220"
+                                                ToolTip="Open the test pattern on Live Feed to check frames, stalls and reconnects."
+                                                Visibility="{Binding Live.VideoImage, Converter={StaticResource NotNullToCollapsed}}">
                                         <c:IconView Icon="{StaticResource Icon.NoVideo}" Width="22" Height="22" Foreground="{DynamicResource Brush.Text.Tertiary}" />
                                         <TextBlock Text="No video source" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0" />
-                                        <TextBlock Style="{StaticResource Text.Small}" TextAlignment="Center" LineHeight="16" Margin="0,4,0,0"
-                                                   Text="Open the test pattern on Live Feed to check frames, stalls and reconnects." />
                                         <Button HorizontalAlignment="Center" Margin="0,8,0,0" Command="{Binding OpenLiveFeedCommand}">
                                             <StackPanel>
                                                 <c:IconView Icon="{StaticResource Icon.Plus}" />
@@ -354,7 +352,6 @@
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
-                                    </Viewbox>
                                 </Grid>
                             </Grid>
                         </DockPanel>
