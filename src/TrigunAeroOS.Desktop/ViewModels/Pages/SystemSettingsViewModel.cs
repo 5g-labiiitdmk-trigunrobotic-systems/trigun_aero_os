@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Desktop.Presentation;
+using TrigunAeroOS.Desktop.Themes;
 using TrigunAeroOS.Domain.Audit;
 using TrigunAeroOS.Domain.Users;
 
@@ -28,6 +29,64 @@ public sealed partial class SystemSettingsViewModel(ShellViewModel shell) : Page
         : "Sign-in is automatic: the application opens as the local administrator on this PC. Every action is still checked against that account's permissions and recorded in the audit trail. Set Security:SignInMode to Password to require passwords.";
 
     public bool UsesPasswords => Shell.UsesPasswords;
+
+    /// <summary>Theme radio buttons. Setting one applies the palette at once and keeps it for this Windows user.</summary>
+    public bool IsDarkTheme
+    {
+        get => Shell.ThemeChoice == ThemeChoice.Dark;
+        set => ChooseTheme(value, ThemeChoice.Dark);
+    }
+
+    public bool IsLightTheme
+    {
+        get => Shell.ThemeChoice == ThemeChoice.Light;
+        set => ChooseTheme(value, ThemeChoice.Light);
+    }
+
+    public bool IsSystemTheme
+    {
+        get => Shell.ThemeChoice == ThemeChoice.System;
+        set => ChooseTheme(value, ThemeChoice.System);
+    }
+
+    public bool IsRailExpanded
+    {
+        get => !Shell.IsRailCollapsed;
+        set
+        {
+            if (value)
+            {
+                Shell.IsRailCollapsed = false;
+                OnPropertyChanged(nameof(IsRailCollapsed));
+            }
+        }
+    }
+
+    public bool IsRailCollapsed
+    {
+        get => Shell.IsRailCollapsed;
+        set
+        {
+            if (value)
+            {
+                Shell.IsRailCollapsed = true;
+                OnPropertyChanged(nameof(IsRailExpanded));
+            }
+        }
+    }
+
+    private void ChooseTheme(bool selected, ThemeChoice choice)
+    {
+        if (!selected || Shell.ThemeChoice == choice)
+        {
+            return;
+        }
+
+        Message = Shell.SetTheme(choice) ? null : "The theme changed, but it could not be saved for next time.";
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+        OnPropertyChanged(nameof(IsSystemTheme));
+    }
 
     public bool CanManageUsers => Services.Session.Current?.Role == UserRole.Administrator;
 

@@ -59,6 +59,10 @@ public sealed class MapProjection
         return new MapProjection(minLat, minLon, scale, cosLat, (width - usedWidth) / 2, (height - usedHeight) / 2, height);
     }
 
+    /// <summary>The inverse of <see cref="ToView"/>: the WGS 84 position under a view point.</summary>
+    public (double Latitude, double Longitude) ToGeo(double x, double y) =>
+        (_minLat + ((_height - _offsetY - y) / _scale), _minLon + ((x - _offsetX) / (_cosLat * _scale)));
+
     public ViewPoint ToView(double latitude, double longitude) =>
         new(_offsetX + ((longitude - _minLon) * _cosLat * _scale), _height - _offsetY - ((latitude - _minLat) * _scale));
 }

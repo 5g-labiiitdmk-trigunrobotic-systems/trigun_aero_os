@@ -64,6 +64,16 @@ public sealed class PresentationTests
     }
 
     [Fact]
+    public void Projection_turns_a_view_point_back_into_the_same_position()
+    {
+        var projection = MapProjection.Fit([(15.760, 78.140), (15.766, 78.150)], 800, 600, 40)!;
+        var view = projection.ToView(15.7634, 78.1452);
+        var (lat, lon) = projection.ToGeo(view.X, view.Y);
+        Assert.Equal(15.7634, lat, 9);
+        Assert.Equal(78.1452, lon, 9);
+    }
+
+    [Fact]
     public void Projection_handles_nothing_and_a_single_point()
     {
         Assert.Null(MapProjection.Fit([], 400, 300));

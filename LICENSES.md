@@ -25,6 +25,13 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | NetTopologySuite.IO.GeoJSON4STJ | 4.0.0 | BSD-3-Clause | Infrastructure | GeoJSON reader on System.Text.Json |
 | NetTopologySuite.Features | 2.1.0 (transitive) | BSD-3-Clause | Infrastructure | Feature and attribute types used by the GeoJSON reader |
 
+## Bundled fonts
+
+| Font | Version | License | Used by | Notes |
+|---|---|---|---|---|
+| IBM Plex Sans (Regular, Medium, SemiBold) | 3.006 | SIL Open Font License 1.1 | Desktop | Interface text in the owner's design of 2026-12-15. Embedded as WPF resources from `src/TrigunAeroOS.Desktop/Fonts`, with the licence text in `Fonts/OFL.txt`. The OFL allows bundling with any software; the font may not be sold on its own and a modified copy may not use the reserved name "Plex". |
+| IBM Plex Mono (Regular, Medium, SemiBold) | 2.3 | SIL Open Font License 1.1 | Desktop | Telemetry numbers (tabular figures). Same terms and licence file. |
+
 ## Test-only dependencies (not redistributed)
 
 | Package | Version | License |

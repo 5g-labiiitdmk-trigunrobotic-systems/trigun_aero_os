@@ -622,3 +622,37 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 
 - Linux: build clean, format clean, Application, Architecture and Infrastructure tests pass.
 - Windows CI runs the UI automation test, which fails on any WPF binding error, and prints new screenshots into the job log.
+
+## Entry 10: Restyle every screen to the owner's new design
+
+**Task:** The owner sent a Claude Design canvas (9 screens in dark and light, plus a WPF token sheet) and asked for the UI to be "exactly same". See ADR-0014.
+
+**Approach:** The work is stacked on the Phase 7 branch (PR #5), because PR #5 holds the UI test that takes the review screenshots and had not been merged yet. Only the look and layout changed; every command, permission check and service call works as before. Where the design shows something the application cannot do yet, the element is drawn but disabled, or shows "—", with a tooltip saying why (asked on a decision card; this is the recommended option).
+
+| Change | Why |
+|---|---|
+| `Themes/Palette.Dark.xaml` and `Palette.Light.xaml`, generated from the design's token sheet, same keys in both | The design defines two themes from one set of named colours |
+| `ThemeManager` swaps the palette at run time; Settings has Dark / Light / Match Windows | The design asks for a theme switch in Settings |
+| Every palette colour read with `DynamicResource`; tone colours via the `ToneAssist.Tone` attached property and style triggers instead of converters | A `StaticResource` or a converter keeps the old colour after a theme switch |
+| `IUserPreferenceStore` (Application) and `UserPreferenceStore` (Infrastructure, JSON per Windows user under the data root) | The theme and rail choice must survive a restart; screens may not touch files (ADR-0002) |
+| IBM Plex Sans and Mono embedded, OFL licence shipped and listed in `LICENSES.md` | The design's type; OFL is permissive, so it fits the open-source plan |
+| `Themes/Icons.xaml` (55 line icons from the design) and `IconView` | The design's icon set, drawn the same way at every size and in both themes |
+| `Theme.xaml` rewritten: text styles, panels, buttons (primary, danger, ghost, strip, unavailable), inputs, switch, segments, tables, scrollbars, rail items | The token sheet's components |
+| Shell: 28 px status strip (link, GPS, battery, mode, armed, recording, alerts, user, UTC), 168 / 48 px collapsible rail, Settings at the foot of the rail | Design layout. MODE and ARMED show "—": the test protocol does not report them |
+| Mission Control: full-height map with overlays (map modes, zoom, mission chip, no-vehicle card), control strip, right column with PFD, telemetry, video and messages | Map-first layout from the design |
+| New `PrimaryFlightDisplay` and `Meter` controls; `MapView` and `LineChart` redrawn in the design's style; `ArcGauge` removed | Instrument-style telemetry from the design |
+| Planner, Flight Operations, Live Feed, Fleet, Data & Media, Analytics, Geofence and Settings rebuilt on the toolbar + panel layout | Design layout for each screen |
+| Planner check panel lists each issue as a PASS / WARN / FAIL line (`CheckLine`) | Design's check list, filled from the real validation result |
+| Live status keeps the last 50 status changes as messages | The design's Messages panel, from real events only |
+| Flight-control buttons stay disabled with the safety-specification tooltip (dashed "unavailable" style) | ADR-0012 decision 3 still applies |
+| Tests: palettes have the same keys; no `StaticResource` for palette brushes; XAML smoke test builds every page in both themes; UI test captures every screen in dark (01–09) and light (10–18); preference store tests | Keep the two themes in step and catch missing resources before run time |
+
+### Verification
+
+- Linux: whole solution builds with 0 warnings and 0 errors; format check clean; Architecture, Domain, Application and Infrastructure tests pass.
+- Windows CI runs the XAML smoke tests and the UI automation test (fails on any binding error) and prints the 18 screenshots into the job log.
+
+### Open items
+
+- Owner to choose how to handle the design's features that do not exist yet (decision card of 2026-12-15).
+- Owner to confirm ADR-0014; the autopilot choice for the safety specification is still open.

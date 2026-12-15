@@ -10,6 +10,7 @@ using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.FlightLogs;
 using TrigunAeroOS.Desktop.Composition;
 using TrigunAeroOS.Desktop.Presentation;
+using TrigunAeroOS.Desktop.Themes;
 using TrigunAeroOS.Desktop.ViewModels;
 using TrigunAeroOS.Desktop.ViewModels.Pages;
 using TrigunAeroOS.Desktop.Views;
@@ -172,6 +173,18 @@ public sealed class UiAutomationTests : IDisposable
                 await OpenAsync(shell, section);
                 await CaptureAsync(window, name);
             }
+
+            // The light theme (ADR-0014), switched the way System Settings does, on every screen.
+            Assert.True(shell.SetTheme(ThemeChoice.Light));
+            Assert.True(ThemeManager.IsLight);
+            foreach (var item in shell.Navigation)
+            {
+                await OpenAsync(shell, item.Section);
+                Assert.True(shell.CurrentPage?.Message is null, $"{item.Title} (light): {shell.CurrentPage?.Message}");
+                await CaptureAsync(window, $"{10 + shell.Navigation.ToList().IndexOf(item):00}-light-{item.Section.ToString().ToLowerInvariant()}");
+            }
+
+            Assert.True(shell.SetTheme(ThemeChoice.Dark));
 
             // Close as a user does, then shut down the way the application does at exit.
             window.Close();

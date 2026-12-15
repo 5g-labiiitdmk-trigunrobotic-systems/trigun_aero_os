@@ -1,10 +1,12 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using TrigunAeroOS.Application.Abstractions.Files;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.Diagnostics;
 using TrigunAeroOS.Application.Security;
 using TrigunAeroOS.Application.Settings;
+using TrigunAeroOS.Desktop.Themes;
 using TrigunAeroOS.Desktop.ViewModels.Pages;
 
 namespace TrigunAeroOS.Desktop.ViewModels;
@@ -23,8 +25,8 @@ public enum Section
     SystemSettings,
 }
 
-/// <summary>One entry in the side menu. <see cref="Glyph"/> is a Segoe Fluent Icons character.</summary>
-public sealed record NavItem(Section Section, string Title, string Glyph);
+/// <summary>One entry in the navigation rail. <see cref="Icon"/> names a line icon in Themes/Icons.xaml.</summary>
+public sealed record NavItem(Section Section, string Title, string Icon);
 
 /// <summary>
 /// The application shell: side menu, header status, status bar and the current page. With
@@ -57,6 +59,13 @@ public sealed partial class ShellViewModel : ObservableObject
         Version = info.Version;
         EnvironmentName = info.EnvironmentName;
         RuntimeVersion = info.RuntimeVersion;
+        MainNavigation = [.. Navigation.Where(n => n.Section != Section.SystemSettings)];
+        SettingsNavigation = Navigation.First(n => n.Section == Section.SystemSettings);
+
+        // The person's own display choices (dark is the design's default).
+        ThemeChoice = ThemeManager.Parse(services.Preferences.Read(UserPreferenceKeys.Theme));
+        IsRailCollapsed = string.Equals(services.Preferences.Read(UserPreferenceKeys.NavigationRail), "Collapsed", StringComparison.Ordinal);
+        UtcText = services.Time.GetUtcNow().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public string Title { get; }
@@ -71,19 +80,51 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public IReadOnlyList<NavItem> Navigation { get; } =
     [
-        new(Section.MissionControl, "Mission Control", ""),
-        new(Section.MissionPlanner, "Mission Planner", ""),
-        new(Section.FlightOperations, "Flight Operations", ""),
-        new(Section.LiveFeed, "Live Feed", ""),
-        new(Section.Fleet, "Fleet / UAVs", ""),
-        new(Section.DataAndMedia, "Data & Media", ""),
-        new(Section.Analytics, "Analytics", ""),
-        new(Section.Geofence, "Geofence", ""),
-        new(Section.SystemSettings, "System Settings", ""),
+        new(Section.MissionControl, "Mission Control", "MissionControl"),
+        new(Section.MissionPlanner, "Mission Planner", "MissionPlanner"),
+        new(Section.FlightOperations, "Flight Operations", "FlightOperations"),
+        new(Section.LiveFeed, "Live Feed", "LiveFeed"),
+        new(Section.Fleet, "Fleet", "Fleet"),
+        new(Section.DataAndMedia, "Data & Media", "DataMedia"),
+        new(Section.Analytics, "Analytics", "Analytics"),
+        new(Section.Geofence, "Geofence", "Geofence"),
+        new(Section.SystemSettings, "Settings", "Settings"),
     ];
 
+    /// <summary>The rail's upper list; Settings sits apart at the foot of the rail, as in the design.</summary>
+    public IReadOnlyList<NavItem> MainNavigation { get; }
+
+    public NavItem SettingsNavigation { get; }
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedMainNavigation), nameof(IsSettingsSelected))]
     public partial NavItem? SelectedNavigation { get; set; }
+
+    /// <summary>The upper list's selection: empty while Settings is open. Clearing it never navigates.</summary>
+    public NavItem? SelectedMainNavigation
+    {
+        get => SelectedNavigation is { Section: not Section.SystemSettings } item ? item : null;
+        set
+        {
+            if (value is not null)
+            {
+                SelectedNavigation = value;
+            }
+        }
+    }
+
+    public bool IsSettingsSelected => SelectedNavigation?.Section == Section.SystemSettings;
+
+    /// <summary>Rail at 48 px (icons only) instead of 168 px. Kept per Windows user.</summary>
+    [ObservableProperty]
+    public partial bool IsRailCollapsed { get; set; }
+
+    /// <summary>The theme the person chose in Settings.</summary>
+    public ThemeChoice ThemeChoice { get; private set; }
+
+    /// <summary>UTC clock in the status strip, updated on every tick.</summary>
+    [ObservableProperty]
+    public partial string UtcText { get; set; }
 
     [ObservableProperty]
     public partial PageViewModel? CurrentPage { get; set; }
@@ -101,12 +142,36 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial string UserName { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarnings))]
     public partial int WarningCount { get; set; }
+
+    public bool HasWarnings => WarningCount > 0;
 
     [ObservableProperty]
     public partial string WarningsText { get; set; } = "No warnings";
 
     public bool UsesPasswords => !_automatic;
+
+    /// <summary>Shows the chosen palette and remembers the choice for this Windows user.</summary>
+    public bool SetTheme(ThemeChoice choice)
+    {
+        ThemeChoice = choice;
+        ApplyTheme();
+        OnPropertyChanged(nameof(ThemeChoice));
+        return _services.Preferences.Write(UserPreferenceKeys.Theme, choice.ToString());
+    }
+
+    /// <summary>Shows the palette for the stored choice. The window calls it once it has loaded.</summary>
+    public void ApplyTheme() => ThemeManager.Apply(ThemeChoice);
+
+    [RelayCommand]
+    private void ToggleRail() => IsRailCollapsed = !IsRailCollapsed;
+
+    partial void OnIsRailCollapsedChanged(bool value) =>
+        _services.Preferences.Write(UserPreferenceKeys.NavigationRail, value ? "Collapsed" : "Expanded");
+
+    [RelayCommand]
+    private Task OpenSettingsAsync() => NavigateAsync(Section.SystemSettings);
 
     internal DesktopServices Services => _services;
 
@@ -245,6 +310,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>Called twice a second by the window. Live values come from memory only.</summary>
     public async Task TickAsync()
     {
+        UtcText = _services.Time.GetUtcNow().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
         if (!IsSignedIn)
         {
             return;

@@ -46,6 +46,13 @@ public sealed partial class FleetViewModel(ShellViewModel shell) : PageViewModel
     [ObservableProperty]
     public partial string SelectedLimits { get; set; } = Display.Missing;
 
+    /// <summary>Fleet summary strip: all profiles, and how many have documented limits.</summary>
+    public int VehicleCount => Vehicles.Count;
+
+    public int WithLimitsCount => Vehicles.Count(v => v.Limits.HasAnyLimit);
+
+    public int WithoutLimitsCount => Vehicles.Count(v => !v.Limits.HasAnyLimit);
+
     public override Task LoadAsync() => RunAsync(ReloadAsync);
 
     partial void OnSelectedVehicleChanged(VehicleProfile? value)
@@ -109,5 +116,8 @@ public sealed partial class FleetViewModel(ShellViewModel shell) : PageViewModel
         }
 
         SelectedVehicle = Vehicles.FirstOrDefault(v => v.Id == selected) ?? Vehicles.FirstOrDefault();
+        OnPropertyChanged(nameof(VehicleCount));
+        OnPropertyChanged(nameof(WithLimitsCount));
+        OnPropertyChanged(nameof(WithoutLimitsCount));
     }
 }

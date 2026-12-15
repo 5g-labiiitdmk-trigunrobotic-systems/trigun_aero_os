@@ -28,6 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- IBM Plex Sans and Mono (SIL OFL 1.1, see LICENSES.md), embedded so every PC shows the same type. -->
+    <Resource Include="Fonts\*.ttf" />
+    <None Include="Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses\IBM-Plex-OFL.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\..\config\appsettings*.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
