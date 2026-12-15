@@ -145,7 +145,7 @@
             <Border.Resources>
                 <Style x:Key="Strip.Item" TargetType="StackPanel">
                     <Setter Property="Orientation" Value="Horizontal" />
-                    <Setter Property="Margin" Value="11,0" />
+                    <Setter Property="Margin" Value="9,0" />
                     <Setter Property="VerticalAlignment" Value="Center" />
                 </Style>
                 <Style x:Key="Strip.Cell" TargetType="Border">
@@ -180,7 +180,7 @@
                         Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Style="{StaticResource Strip.Item}">
                         <c:IconView Icon="{StaticResource Icon.User}" Width="13" Height="13" Foreground="{DynamicResource Brush.Text.Secondary}" />
-                        <TextBlock Text="{Binding UserName}" Margin="7,0,0,0" MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                        <TextBlock Text="{Binding UserName}" Margin="7,0,0,0" MaxWidth="120" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    AutomationProperties.Name="{Binding UserText}" />
                     </StackPanel>
                 </Border>

@@ -99,15 +99,16 @@ public sealed class LineChart : FrameworkElement
         ArgumentNullException.ThrowIfNull(drawingContext);
         var dc = drawingContext;
         const double Left = 34;
-        const double Top = 8;
+        // Numbered points carry a label above them, so leave room for it at the top.
+        var plotTop = ShowPoints ? 18.0 : 8.0;
         const double Bottom = 6;
         var width = ActualWidth - Left - 8;
-        var height = ActualHeight - Top - Bottom;
+        var height = ActualHeight - plotTop - Bottom;
         var values = (Values ?? []).Where(double.IsFinite).ToList();
         var tertiary = Find("Brush.Text.Tertiary");
         if (values.Count < 2 || width <= 0 || height <= 0)
         {
-            dc.DrawText(Text(EmptyText, 12, tertiary, mono: false), new Point(Left, Top));
+            dc.DrawText(Text(EmptyText, 12, tertiary, mono: false), new Point(Left, plotTop));
             return;
         }
 
@@ -117,7 +118,7 @@ public sealed class LineChart : FrameworkElement
         var step = NiceStep((max - min) / 4);
         var top = Math.Ceiling(max / step) * step;
         var bottom = Math.Floor(min / step) * step;
-        double Y(double v) => Top + (height * (top - v) / (top - bottom));
+        double Y(double v) => plotTop + (height * (top - v) / (top - bottom));
 
         var grid = new Pen(Find("Brush.Border.Hairline"), 1);
         for (var v = bottom; v <= top + (step / 2); v += step)

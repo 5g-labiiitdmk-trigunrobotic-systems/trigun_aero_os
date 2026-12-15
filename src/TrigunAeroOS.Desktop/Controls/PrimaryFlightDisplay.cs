@@ -192,7 +192,7 @@ public sealed class PrimaryFlightDisplay : FrameworkElement
             {
                 var y = CentreY - ((v - speed) * PixelsPerSpeedUnit) + 0.8;
                 dc.DrawLine(tick, new Point(41, y), new Point(48, y));
-                if (v % 2 == 0 && v >= 0)
+                if (v % 2 == 0 && v >= 0 && y > TapeLabelTop)
                 {
                     Text(dc, v.ToString("0", CultureInfo.InvariantCulture), 5, y - 6.5, 10, b.Secondary, TextAlignment.Left);
                 }
@@ -205,6 +205,9 @@ public sealed class PrimaryFlightDisplay : FrameworkElement
         dc.DrawRoundedRectangle(b.App, new Pen(b.Primary, 1), new Rect(2, 128, 46, 18), 2, 2);
         Text(dc, Speed is { } s ? s.ToString("0.0", CultureInfo.InvariantCulture) : "—", 25, 129.5, 12, b.Primary, TextAlignment.Center, FontWeights.SemiBold);
     }
+
+    /// <summary>Tape numbers above this line would run into the "GS m/s" and "ALT m" captions.</summary>
+    private const double TapeLabelTop = 72;
 
     private void DrawAltitudeTape(DrawingContext dc, Palette b)
     {
@@ -220,7 +223,7 @@ public sealed class PrimaryFlightDisplay : FrameworkElement
                 var y = CentreY - ((a - altitude) * PixelsPerMetre) - 4.8;
                 var major = a % 10 == 0;
                 dc.DrawLine(tick, new Point(246, y), new Point(major ? 258 : 254, y));
-                if (major)
+                if (major && y > TapeLabelTop)
                 {
                     Text(dc, a.ToString("0", CultureInfo.InvariantCulture), 290, y - 6.5, 10, b.Secondary, TextAlignment.Right);
                 }

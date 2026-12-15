@@ -160,6 +160,6 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
         ShowNoVehicle = Live.Link.Value == "Not connected";
         OnPropertyChanged(nameof(HasMessages));
         (double, double)? vehicle = Live.Latitude is { } lat && Live.Longitude is { } lon ? (lat, lon) : null;
-        Scene = MissionFacts.Scene(_mission, _geofences, Live.Track, vehicle, Live.HeadingDegrees);
+        Scene = MissionFacts.Scene(_mission, _geofences, Live.Track, vehicle, Live.HeadingDegrees) with { Home = Live.Home };
     }
 }

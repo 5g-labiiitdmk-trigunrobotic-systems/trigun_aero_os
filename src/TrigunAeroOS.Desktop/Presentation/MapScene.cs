@@ -11,6 +11,9 @@ public sealed record MapScene(
     (double Latitude, double Longitude)? Vehicle,
     double? VehicleHeadingDegrees)
 {
+    /// <summary>Where the vehicle was first seen on this connection; drawn as the "H" square.</summary>
+    public (double Latitude, double Longitude)? Home { get; init; }
+
     public static MapScene Empty { get; } = new([], [], [], null, null);
 
     /// <summary>Every point the view should keep in frame.</summary>
@@ -18,7 +21,8 @@ public sealed record MapScene(
         Zones.SelectMany(z => z.Exterior)
             .Concat(Waypoints)
             .Concat(Track)
-            .Concat(Vehicle is { } v ? [v] : []);
+            .Concat(Vehicle is { } v ? [v] : [])
+            .Concat(Home is { } h ? [h] : []);
 
     public bool IsEmpty => !AllPoints.Any();
 }

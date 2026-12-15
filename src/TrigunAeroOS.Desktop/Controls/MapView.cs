@@ -52,7 +52,7 @@ public sealed class MapView : FrameworkElement
         CommandManager.RegisterClassCommandBinding(typeof(MapView), new CommandBinding(ZoomOutCommand, (s, _) => ((MapView)s).ZoomOut()));
         CommandManager.RegisterClassCommandBinding(typeof(MapView), new CommandBinding(FitCommand, (s, _) => ((MapView)s).Fit()));
         CommandManager.RegisterClassCommandBinding(typeof(MapView), new CommandBinding(
-            CentreOnHomeCommand, (s, _) => ((MapView)s).CentreOnHome(), (s, e) => e.CanExecute = ((MapView)s).Scene?.Waypoints.Count > 0));
+            CentreOnHomeCommand, (s, _) => ((MapView)s).CentreOnHome(), (s, e) => e.CanExecute = ((MapView)s).Scene is { } scene && (scene.Home is not null || scene.Waypoints.Count > 0)));
     }
 
     public MapView()
@@ -110,13 +110,14 @@ public sealed class MapView : FrameworkElement
         _pan = default;
         InvalidateVisual();
     }
-
+    /// <summary>Moves the view so the home point (or, without one, the first waypoint) is in the middle.</summary>
     /// <summary>Moves the view so the home point (the first waypoint) is in the middle.</summary>
     public void CentreOnHome()
     {
-        if (Scene?.Waypoints.Count > 0)
+        var point = Scene?.Home ?? (Scene?.Waypoints.Count > 0 ? Scene.Waypoints[0] : null);
+        if (point is not null)
         {
-            _centreOn = Scene.Waypoints[0];
+            _centreOn = point;
             InvalidateVisual();
         }
     }
@@ -199,7 +200,7 @@ public sealed class MapView : FrameworkElement
         if (_projection is null)
         {
             DrawNote(dc, b, "No mission, geofence or position to show yet.", new Point(ActualWidth / 2, ActualHeight / 2), centred: true);
-            DrawNote(dc, b, "No basemap: map tiles need an approved offline source", new Point(ActualWidth - 10, ActualHeight - ScaleBarBottom - 16), centred: false, right: true);
+            DrawBasemapNote(dc, b);
             return;
         }
 
@@ -231,23 +232,23 @@ public sealed class MapView : FrameworkElement
         DrawPolyline(dc, track, new Pen(b.Halo, 5) { LineJoin = PenLineJoin.Round }, 0.7);
         DrawPolyline(dc, track, new Pen(b.Accent, 2.5) { LineJoin = PenLineJoin.Round }, 1);
 
-        // Planned route: white dashes; then the waypoint discs, home as a square.
+        // Planned route: white dashes, then the numbered waypoint discs.
         var route = scene.Waypoints.Select(P).ToList();
         DrawPolyline(dc, route, new Pen(b.Halo, 4.5) { LineJoin = PenLineJoin.Round }, 0.7);
         DrawPolyline(dc, route, new Pen(b.Primary, 1.6) { DashStyle = new DashStyle([7 / 1.6, 5 / 1.6], 0) }, 1);
         for (var i = 0; i < route.Count; i++)
         {
-            if (i == 0)
-            {
-                var home = new Rect(route[0].X - 10, route[0].Y - 10, 20, 20);
-                dc.DrawRectangle(b.Panel, new Pen(b.Primary, 1.5), home);
-                Label(dc, "H", route[0], 12, b.Primary, FontWeights.SemiBold);
-                Label(dc, "HOME", new Point(route[0].X, route[0].Y + 21), 10, b.Primary, FontWeights.SemiBold, b.Halo);
-                continue;
-            }
-
             dc.DrawEllipse(b.Panel, new Pen(b.Primary, 1.5), route[i], 10.5, 10.5);
-            Label(dc, i.ToString(CultureInfo.InvariantCulture), route[i], 11, b.Primary, FontWeights.SemiBold);
+            Label(dc, (i + 1).ToString(CultureInfo.InvariantCulture), route[i], 11, b.Primary, FontWeights.SemiBold);
+        }
+
+        // Home (first position on this connection) as a square, only when there is one.
+        if (scene.Home is { } homePoint)
+        {
+            var at = P(homePoint);
+            dc.DrawRectangle(b.Panel, new Pen(b.Primary, 1.5), new Rect(at.X - 10, at.Y - 10, 20, 20));
+            Label(dc, "H", at, 12, b.Primary, FontWeights.SemiBold);
+            Label(dc, "HOME", new Point(at.X, at.Y + 21), 10, b.Primary, FontWeights.SemiBold, b.Halo);
         }
 
         if (scene.Vehicle is { } vehicle)
@@ -275,7 +276,7 @@ public sealed class MapView : FrameworkElement
         }
 
         DrawScaleBar(dc, b);
-        DrawNote(dc, b, "No basemap: map tiles need an approved offline source", new Point(ActualWidth - 10, ActualHeight - ScaleBarBottom - 16), centred: false, right: true);
+        DrawBasemapNote(dc, b);
     }
 
     private void DrawZones(DrawingContext dc, Palette b, MapScene scene, Func<(double, double), Point> p)
@@ -332,6 +333,13 @@ public sealed class MapView : FrameworkElement
 
         geometry.Freeze();
         return geometry;
+    }
+
+    /// <summary>Beside the scale bar on a wide map; above it on a narrow one, so the two never overlap.</summary>
+    private void DrawBasemapNote(DrawingContext dc, Palette b)
+    {
+        var above = ActualWidth < 560 ? 30 : 0;
+        DrawNote(dc, b, "No basemap: map tiles need an approved offline source", new Point(ActualWidth - 10, ActualHeight - ScaleBarBottom - 16 - above), centred: false, right: true);
     }
 
     private void DrawScaleBar(DrawingContext dc, Palette b)

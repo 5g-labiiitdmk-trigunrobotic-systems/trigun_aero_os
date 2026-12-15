@@ -656,3 +656,16 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 
 - Owner to choose how to handle the design's features that do not exist yet (decision card of 2026-12-15).
 - Owner to confirm ADR-0014; the autopilot choice for the safety specification is still open.
+
+### Fixes after the first Windows screenshots
+
+The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,440 × 900, so these fixes make the screens fit the 1,100-pixel minimum.
+
+| Change | Why |
+|---|---|
+| Icon paths that start with a relative move (`m`) now start from (0,0) | Joining an icon's paths made the second path start where the first ended, which broke Analytics, Live Feed, Abort, chevrons and others |
+| Combo boxes show the item name (`ItemTemplateSelector` in the template) | The mission and vehicle boxes showed the type name instead of `DisplayMemberPath` |
+| The map numbers every waypoint from 1; "H" marks the first position seen on the connection, only on Mission Control | The first waypoint was drawn as home, so waypoint 5 seemed to be missing |
+| Mission Control: layer buttons and mission chip side by side; control strip buttons share the width; video panel shrinks on short windows so Messages stays visible; "No vehicle" card centred | Elements overlapped or were cut off at the minimum size |
+| PFD tape numbers stay clear of the "GS m/s" and "ALT m" captions; the altitude profile leaves room for point labels; the "No basemap" note moves above the scale bar on narrow maps | Text overlapped |
+| Status strip cells 2 px narrower each side, user name capped at 120 px | The alert count was hidden at the minimum width |

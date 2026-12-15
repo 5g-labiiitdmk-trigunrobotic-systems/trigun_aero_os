@@ -48,9 +48,8 @@
             <Border Style="{StaticResource Toolbar}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="MISSION" Margin="0,0,8,0" />
                         <ComboBox ItemsSource="{Binding Missions}" SelectedItem="{Binding SelectedMission}" DisplayMemberPath="Name"
-                                  Width="200" MinHeight="24" Height="24" AutomationProperties.Name="Current mission" />
+                                  Width="170" MinHeight="24" Height="24" AutomationProperties.Name="Current mission" />
                         <Button Command="{Binding ToggleFollowCommand}" AutomationProperties.Name="Follow vehicle" Margin="10,0,0,0"
                                 ToolTip="Keep the vehicle in the middle of the map">
                             <Button.Style>
@@ -101,17 +100,35 @@
                     </Grid>
                 </Border>
 
-                <!-- Map layer choice: only the plain ground exists until an offline tile source is approved. -->
-                <Border Style="{StaticResource Segments}" Margin="10,10,0,0" VerticalAlignment="Top"
-                        Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Plain" IsChecked="True" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Satellite" IsEnabled="False"
-                                     ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Terrain" IsEnabled="False"
-                                     ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
-                    </StackPanel>
-                </Border>
+                <!-- Top-left: map layer choice and the mission chip, side by side -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,316,0"
+                            Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
+                    <!-- Map layer choice: only the plain ground exists until an offline tile source is approved. -->
+                    <Border Style="{StaticResource Segments}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Plain" IsChecked="True" />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Satellite" IsEnabled="False"
+                                         ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Terrain" IsEnabled="False"
+                                         ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Mission chip -->
+                    <Border Style="{StaticResource Overlay}" Margin="10,0,0,0" Height="28" Padding="10,0"
+                            Visibility="{Binding SelectedMission, Converter={StaticResource NullToVisibility}}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="MISSION" />
+                            <TextBlock Text="{Binding MissionName}" FontWeight="Medium" Margin="12,0,0,0" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Num}" Margin="12,0,0,0"><Run Text="{Binding WaypointCount, Mode=OneWay}" /><Run Text=" WP" /></TextBlock>
+                            <TextBlock Style="{StaticResource Num}" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="12,0,0,0" Text="{Binding RouteLength}" />
+                            <Border Style="{StaticResource Tone.Tag}" t:ToneAssist.Tone="{Binding MissionTone}" Margin="12,0,0,0" ToolTip="{Binding MissionStatus}">
+                                <TextBlock Text="{Binding MissionTag}" VerticalAlignment="Center" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
 
                 <!-- Zoom buttons -->
                 <Border Style="{StaticResource Overlay}" Margin="10,46,0,0" Width="26"
@@ -135,22 +152,8 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Mission chip -->
-                <Border Style="{StaticResource Overlay}" Margin="176,10,0,0" Height="28" Padding="10,0"
-                        Visibility="{Binding SelectedMission, Converter={StaticResource NullToVisibility}}">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="MISSION" />
-                        <TextBlock Text="{Binding MissionName}" FontWeight="Medium" Margin="12,0,0,0" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Style="{StaticResource Num}" Margin="12,0,0,0"><Run Text="{Binding WaypointCount, Mode=OneWay}" /><Run Text=" WP" /></TextBlock>
-                        <TextBlock Style="{StaticResource Num}" Foreground="{DynamicResource Brush.Text.Secondary}" Margin="12,0,0,0" Text="{Binding RouteLength}" />
-                        <Border Style="{StaticResource Tone.Tag}" t:ToneAssist.Tone="{Binding MissionTone}" Margin="12,0,0,0" ToolTip="{Binding MissionStatus}">
-                            <TextBlock Text="{Binding MissionTag}" VerticalAlignment="Center" />
-                        </Border>
-                    </StackPanel>
-                </Border>
-
                 <!-- No vehicle connected -->
-                <Border Style="{StaticResource Overlay}" Margin="170,230,0,0" Width="400"
+                <Border Style="{StaticResource Overlay}" Margin="0,0,316,60" Width="400" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Visibility="{Binding ShowNoVehicle, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Margin="18,18,18,16">
                         <c:IconView Icon="{StaticResource Icon.Plug}" Width="22" Height="22" HorizontalAlignment="Left" Foreground="{DynamicResource Brush.Text.Tertiary}" />
@@ -168,60 +171,69 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Bottom-left: flight-control strip and cursor readout -->
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10">
+                <!-- Bottom-left: flight-control strip and cursor readout, kept clear of the right column -->
+                <Grid HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="10,0,316,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="660" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource Panel}" AutomationProperties.Name="Flight control">
                         <DockPanel>
                             <Border Style="{StaticResource Panel.Header}">
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Brush.Text.Tertiary}" VerticalAlignment="Center"
-                                               Margin="16,0,0,0" Text="{x:Static pages:MissionControlViewModel.ControlsShortNotice}" />
-                                    <TextBlock Style="{StaticResource Panel.Title}" Text="{Binding FlightControlTitle}" />
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Panel.Title}" Text="{Binding FlightControlTitle}" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource Brush.Text.Tertiary}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                               Margin="16,0,0,0" TextTrimming="CharacterEllipsis" Text="{x:Static pages:MissionControlViewModel.ControlsShortNotice}" />
                                 </DockPanel>
                             </Border>
-                            <StackPanel Orientation="Horizontal" Margin="8">
+                            <Grid Margin="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="5*" />
+                                    <ColumnDefinition Width="1.15*" />
+                                </Grid.ColumnDefinitions>
                                 <ItemsControl ItemsSource="{Binding ControlActions}" Focusable="False">
                                     <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type pages:ControlAction}">
-                                            <Button IsEnabled="False" Style="{StaticResource Button.Strip.Unavailable}" Margin="0,0,6,0"
+                                            <Button IsEnabled="False" Style="{StaticResource Button.Strip.Unavailable}" MinWidth="0" Padding="6,0" Margin="0,0,6,0"
                                                     ToolTip="{x:Static pages:MissionControlViewModel.ControlsNotice}" AutomationProperties.Name="{Binding Title}">
                                                 <StackPanel>
                                                     <c:IconView Icon="{Binding Icon, Converter={StaticResource IconByName}}" />
-                                                    <TextBlock Text="{Binding Title}" />
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button IsEnabled="False" Style="{StaticResource Button.Strip.Unavailable}" Margin="10,0,0,0"
+                                <Button Grid.Column="1" IsEnabled="False" Style="{StaticResource Button.Strip.Unavailable}" MinWidth="0" Padding="6,0" Margin="4,0,0,0"
                                         ToolTip="{x:Static pages:MissionControlViewModel.ControlsNotice}" AutomationProperties.Name="Abort">
                                     <StackPanel>
                                         <c:IconView Icon="{StaticResource Icon.Abort}" />
                                         <TextBlock Text="ABORT" />
                                     </StackPanel>
                                 </Button>
-                            </StackPanel>
+                            </Grid>
                         </DockPanel>
                     </Border>
-                    <Border Style="{StaticResource Panel}" Height="26" Padding="10,0" Margin="48,0,0,0" VerticalAlignment="Bottom"
+                    <Border Grid.Column="1" Style="{StaticResource Panel}" Height="26" Padding="10,0" Margin="10,0,0,0" VerticalAlignment="Bottom" HorizontalAlignment="Right"
                             Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource Text.Caption}" Text="CURSOR" Margin="0,0,8,0" />
                             <TextBlock Style="{StaticResource Num}" Text="{Binding CursorText, ElementName=Map}" />
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                </Grid>
 
                 <!-- Right column: flight display, telemetry, video (or map), messages -->
                 <Grid Width="296" HorizontalAlignment="Right" Margin="0,10,10,10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" MinHeight="60" />
+                        <!-- Video up to its design height; on a short window it shares the space with Messages. -->
+                        <RowDefinition Height="*" MaxHeight="198" />
+                        <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
                     <Border Style="{StaticResource Panel}">
@@ -319,7 +331,7 @@
                                     <TextBlock Style="{StaticResource Panel.Title}" Text="VIDEO" />
                                 </DockPanel>
                             </Border>
-                            <Grid Height="166" Background="{DynamicResource Brush.Bg.Raised}">
+                            <Grid MinHeight="40" Background="{DynamicResource Brush.Bg.Raised}">
                                 <!-- Video here, or the map when swapped. -->
                                 <c:MapView Scene="{Binding Scene}" FitMargin="16" ScaleBarBottom="6"
                                            Visibility="{Binding IsVideoSwapped, Converter={StaticResource BoolToVisibility}}" />
@@ -453,9 +465,9 @@
                 <!-- Map with the altitude profile underneath -->
                 <Grid>
                     <c:MapView x:Name="PlannerMap" Scene="{Binding Scene}" FitMargin="60,60,60,150" ScaleBarBottom="112" AutomationProperties.Name="Mission map" />
-                    <Border Style="{StaticResource Overlay}" Margin="10,10,0,0" Height="28" Padding="10,0">
-                        <TextBlock Style="{StaticResource Text.Small}" VerticalAlignment="Center"
-                                   Text="Edit waypoints in the table · the map shows the route, home and geofences" />
+                    <Border Style="{StaticResource Overlay}" Margin="10,10,290,0" Height="28" Padding="10,0" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource Text.Small}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Text="Edit waypoints in the table · the map shows the route and geofences" />
                     </Border>
                     <Border Style="{StaticResource Segments}" Margin="0,10,10,0" HorizontalAlignment="Right" VerticalAlignment="Top">
                         <StackPanel Orientation="Horizontal">

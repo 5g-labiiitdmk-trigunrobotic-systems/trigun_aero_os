@@ -25,6 +25,9 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
     private readonly Dictionary<string, string> _lastValues = new(StringComparer.Ordinal);
     private DateTimeOffset? _recordingSince;
     private (double Latitude, double Longitude)? _home;
+
+    /// <summary>The first position seen on this connection, which "distance from home" is measured from.</summary>
+    public (double Latitude, double Longitude)? Home => _home;
     private ConnectionState _lastState = ConnectionState.Disconnected;
 
     [ObservableProperty]
