@@ -343,8 +343,10 @@
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="220"
                                                 ToolTip="Open the test pattern on Live Feed to check frames, stalls and reconnects."
                                                 Visibility="{Binding Live.VideoImage, Converter={StaticResource NotNullToCollapsed}}">
-                                        <c:IconView Icon="{StaticResource Icon.NoVideo}" Width="22" Height="22" Foreground="{DynamicResource Brush.Text.Tertiary}" />
-                                        <TextBlock Text="No video source" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <c:IconView Icon="{StaticResource Icon.NoVideo}" Width="16" Height="16" Foreground="{DynamicResource Brush.Text.Tertiary}" />
+                                            <TextBlock Text="No video source" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
                                         <Button HorizontalAlignment="Center" Margin="0,8,0,0" Command="{Binding OpenLiveFeedCommand}">
                                             <StackPanel>
                                                 <c:IconView Icon="{StaticResource Icon.Plus}" />
