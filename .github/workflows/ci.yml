@@ -88,3 +88,31 @@ jobs:
           name: test-results
           path: TestResults/
           if-no-files-found: ignore
+
+  storage-pressure:
+    # Phase 8: fills a real (small) volume to check full-disk behaviour. Linux is used because a
+    # tmpfs can be mounted on the hosted runner; the same code paths run on Windows.
+    name: Full-disk test (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Mount a 16 MB volume
+        run: |
+          sudo mkdir -p /mnt/trigun-small
+          sudo mount -t tmpfs -o size=16m,uid=$(id -u),gid=$(id -g) tmpfs /mnt/trigun-small
+
+      - name: Run the full-disk test
+        env:
+          EnableWindowsTargeting: 'true'
+          TRIGUN_SMALL_DISK_DIR: /mnt/trigun-small
+        run: |
+          dotnet restore tests/TrigunAeroOS.Infrastructure.Tests --locked-mode
+          dotnet test tests/TrigunAeroOS.Infrastructure.Tests --configuration Release --no-restore --filter "Category=StoragePressure" --logger "console;verbosity=detailed"
