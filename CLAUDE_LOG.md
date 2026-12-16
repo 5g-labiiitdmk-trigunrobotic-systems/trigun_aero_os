@@ -670,3 +670,39 @@ The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,
 | PFD tape numbers stay clear of the "GS m/s" and "ALT m" captions; the altitude profile leaves room for point labels; the "No basemap" note moves above the scale bar on narrow maps | Text overlapped |
 | Status strip cells 2 px narrower each side, user name capped at 120 px | The alert count was hidden at the minimum width |
 | Second screenshot pass: the cursor readout moves to the top right of the map, so the control strip gets the full map width; the empty video panel keeps only the icon, title and button (details in the tooltip) so it fits a short window; "Centre on home" re-checks whether it can run when the map changes | The strip buttons were squeezed to icons, and "Centre on home" stayed disabled after live data arrived |
+
+## Entry 11: Phase 8 (security and performance) and the flight-command safety specification
+
+**Task:** Phase 8 of the blueprint: review the threat model, secrets and key storage; profile telemetry and GIS; test storage pressure; review dependencies; verify installer and update signatures. Deliverables are a security assessment, a performance report and a remediation record. The owner also answered the autopilot question with "all type of autopilots", which unblocks the flight-command safety specification. Writing that specification was the owner's condition before any flight-command code (2026-12-10).
+
+**Approach:**
+- Every threat in blueprint 11.1 and every control in 11.2 and 11.3 was checked against the code and its tests, rather than restated.
+- The performance targets in blueprint 12 are measured by new tests on realistic volumes. Each test fails only on a clear miss, so that slow CI machines do not cause false failures.
+- Storage pressure is tested on a genuinely full volume, because the existing full-disk tests inject the failure and cannot show what else breaks. That decision paid off: the real full disk found two defects that the injected faults could not.
+- "All type of autopilots" is read as MAVLink 2, which covers ArduPilot, PX4 and other open autopilots. Non-MAVLink systems are out of scope and are named as such. The specification is a document only: the controls stay disabled and the architecture test that enforces that is unchanged.
+
+| Change | Why |
+|---|---|
+| `tests/.../Performance/PerformanceTests.cs` (3 tests, Category=Performance): telemetry latency and throughput while recording; typical queries with 400,000 records, 201 flights and 50,000 audit events; geofence validation at the waypoint limit and a GeoJSON import near the feature limit | Blueprint 12 targets ("under 200 ms for typical indexed queries", 5–10 Hz display, map/GIS responsiveness) had never been measured |
+| `tests/.../Performance/StoragePressureTests.cs` (Category=StoragePressure) and a new CI job "Full-disk test (Linux)" that mounts a 16 MB tmpfs | Phase 8 task "Test storage pressure" on a real full disk. Linux is used because a hosted runner can mount a small volume |
+| `TestDatabase`, `SecurityHarness` and `FlightRig` take an optional parent folder | So the full-disk test can put its database on the small volume |
+| `AuthorizationService`: a full disk no longer fails the permission check when only the activity time cannot be saved (R-2) | On a real full disk, even Stop recording and reading history failed. The other checks have already passed, and an unsaved activity time can only shorten the idle timeout |
+| `SqliteDatabaseMaintenance.BackupAsync` deletes an incomplete backup file on failure (R-3) | A full disk left a half-written file that looked like a backup |
+| `FlightRecorder`: Stop tries again to save the Interrupted status and reason (R-4) | On a full disk the first attempt also fails; the user may have freed space by the time they press Stop |
+| `NtsGeometryService`: cached prepared geometry, indexed point-in-area locator, bounding-box rejection (R-5) | Validating the largest mission against large zones took 2.4 s; now about 0.2 s with identical results |
+| `SensitivePropertyMasker` in the Serilog pipeline, with tests (R-1) | Safety net so that a future log call cannot write a password, token or key |
+| `UiAutomationTests` prints the start-up time | Blueprint 12 cold-start target |
+| `docs/security/SECURITY_ASSESSMENT.md`, `docs/security/REMEDIATION.md`, `docs/testing/PERFORMANCE_REPORT.md` | Phase 8 deliverables |
+| `docs/safety/FLIGHT_COMMAND_SAFETY_SPEC.md` and ADR-0015 (Proposed) | The owner's condition before flight-command code. Covers autopilots, identity and signing, pre-send conditions, the exact MAVLink command for each control, retries and acknowledgements, confirmations, audit, hazards and acceptance tests, with four questions for the owner |
+
+### Verification
+
+- Linux: the whole solution builds with 0 warnings and 0 errors, and the format check is clean. All Domain, Application, Architecture and Infrastructure tests pass, including the 3 performance tests. The full-disk test passes on a 16 MB tmpfs.
+- Windows CI runs everything, including the start-up measurement, and the new Linux job runs the full-disk test. See the PR checks.
+- `dotnet list package --vulnerable --include-transitive`: none. Licences of all 45 runtime packages reviewed: MIT, Apache-2.0 or BSD-3-Clause.
+
+### Open items
+
+- Owner: approve the flight-command safety specification and answer its four questions (Abort behaviour, signing, who may command, first vehicle).
+- Owner: S-1 (application roles are not a boundary between Windows users) and S-3 (encryption at rest). Both have recommendations in the assessment.
+- Phase 9: folder permissions set by the installer (S-2), and signed installer and updates (S-4).
