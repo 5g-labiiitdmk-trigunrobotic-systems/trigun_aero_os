@@ -50,6 +50,13 @@ jobs:
           # The UI automation test saves a screenshot of each screen here (uploaded with the test results).
           TRIGUN_SCREENSHOT_DIR: ${{ github.workspace }}/TestResults/screenshots
 
+      - name: Print performance measurements
+        # The Phase 8 performance report quotes these numbers. The test step above already ran
+        # (and gated) these tests; this re-run only prints their output.
+        run: |
+          dotnet test tests/TrigunAeroOS.Infrastructure.Tests --configuration Release --no-build --filter "Category=Performance" --logger "console;verbosity=detailed"
+          dotnet test tests/TrigunAeroOS.Desktop.Tests --configuration Release --no-build --filter "FullyQualifiedName~UiAutomationTests" --logger "console;verbosity=detailed"
+
       - name: Check for vulnerable packages
         run: |
           $report = dotnet list TrigunAeroOS.sln package --vulnerable --include-transitive

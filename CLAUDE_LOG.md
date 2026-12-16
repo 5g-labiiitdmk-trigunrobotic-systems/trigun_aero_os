@@ -706,3 +706,5 @@ The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,
 - Owner: approve the flight-command safety specification and answer its four questions (Abort behaviour, signing, who may command, first vehicle).
 - Owner: S-1 (application roles are not a boundary between Windows users) and S-3 (encryption at rest). Both have recommendations in the assessment.
 - Phase 9: folder permissions set by the installer (S-2), and signed installer and updates (S-4).
+
+**First Windows CI run:** the Phase 7 soak test failed with "Managed memory grew by 109,614 KB". The cause was the new performance tests, not a leak. xUnit runs test classes in parallel, and the soak test measures memory for the whole process, so it also counted the 400,000-record seed and the 21 MB GeoJSON import running beside it. The same failure reproduced on Linux. The soak, performance and full-disk tests now share a collection that runs alone (`RunAlone`), which also keeps the timings free of interference. CI also prints the performance output in a separate step, because xUnit shows a test's output only when it fails.

@@ -28,6 +28,7 @@ namespace TrigunAeroOS.Infrastructure.Tests.Performance;
 /// performance report quotes them) and fails only when a target is clearly missed, with
 /// headroom for slow CI machines. Data volumes are stated in each test.
 /// </summary>
+[Collection(RunAlone.Name)]
 public sealed class PerformanceTests(ITestOutputHelper output)
 {
     /// <summary>Blueprint 12: "Under 200 ms for typical indexed queries".</summary>

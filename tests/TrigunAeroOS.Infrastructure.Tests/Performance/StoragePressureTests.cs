@@ -17,6 +17,7 @@ namespace TrigunAeroOS.Infrastructure.Tests.Performance;
 /// example a 16 MB tmpfs or RAM disk); without it the test reports that it did not run. The
 /// injected-fault versions of these checks run everywhere (FlightRecorderTests).
 /// </summary>
+[Collection(RunAlone.Name)]
 public sealed class StoragePressureTests(ITestOutputHelper output)
 {
     private static readonly string? SmallDisk = Environment.GetEnvironmentVariable("TRIGUN_SMALL_DISK_DIR");
