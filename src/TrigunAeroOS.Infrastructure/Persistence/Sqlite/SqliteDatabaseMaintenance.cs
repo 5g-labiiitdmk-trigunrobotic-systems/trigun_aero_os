@@ -106,9 +106,27 @@ internal sealed partial class SqliteDatabaseMaintenance(
             LogBackupCreated(fileName);
             return target;
         }
-        catch (SqliteException ex)
+        catch (Exception ex) when (ex is SqliteException or IOException or PersistenceException)
         {
-            throw SqliteErrors.Translate(ex);
+            // A backup that did not finish (for example on a full disk) must not be left looking
+            // like a usable one (Phase 8, storage pressure).
+            DeletePartialBackup(target);
+            throw ex is SqliteException sqlite ? SqliteErrors.Translate(sqlite) : ex;
+        }
+    }
+
+    private static void DeletePartialBackup(string target)
+    {
+        foreach (var file in new[] { target, target + "-journal", target + "-wal", target + "-shm" })
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best effort; the original error is what the caller needs to see.
+            }
         }
     }
 

@@ -27,9 +27,14 @@ internal sealed class TestDatabase : IAsyncDisposable
 
     public SqliteDatabaseMaintenance Maintenance { get; private set; } = null!;
 
-    public static async Task<TestDatabase> CreateAsync(bool initialize = true)
+    /// <param name="initialize">Whether to create the schema.</param>
+    /// <param name="parentDirectory">Where to create the database folder; a new temporary folder when null.</param>
+    public static async Task<TestDatabase> CreateAsync(bool initialize = true, string? parentDirectory = null)
     {
-        var db = new TestDatabase(Directory.CreateTempSubdirectory("trigun-db-").FullName);
+        var root = parentDirectory is null
+            ? Directory.CreateTempSubdirectory("trigun-db-").FullName
+            : Directory.CreateDirectory(Path.Combine(parentDirectory, "trigun-db-" + Guid.NewGuid().ToString("N"))).FullName;
+        var db = new TestDatabase(root);
         if (initialize)
         {
             await db.Maintenance.InitializeAsync(CancellationToken.None);

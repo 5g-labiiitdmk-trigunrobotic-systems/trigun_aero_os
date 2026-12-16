@@ -83,9 +83,9 @@ internal sealed class SecurityHarness : IAsyncDisposable
 
     public Desk Desk { get; }
 
-    public static async Task<SecurityHarness> CreateAsync(bool withAdmin = true)
+    public static async Task<SecurityHarness> CreateAsync(bool withAdmin = true, string? parentDirectory = null)
     {
-        var harness = new SecurityHarness(await TestDatabase.CreateAsync());
+        var harness = new SecurityHarness(await TestDatabase.CreateAsync(parentDirectory: parentDirectory));
         if (withAdmin)
         {
             var result = await harness.Desk.Setup.CreateFirstAdministratorAsync(AdminName, "Administrator", AdminPassword, CancellationToken.None);

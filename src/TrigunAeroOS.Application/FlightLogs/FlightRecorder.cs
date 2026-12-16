@@ -196,6 +196,10 @@ public sealed partial class FlightRecorder : IAsyncDisposable
                 active.LostByWriter += active.Subscription.Reader.Count;
                 await CompleteAsync(active, userId, timedOut).ConfigureAwait(false);
             }
+            else if (!active.MarkedInterrupted)
+            {
+                await TryMarkInterruptedAsync(active).ConfigureAwait(false);
+            }
 
             active.Abort.Dispose();
             _active = null;
@@ -346,7 +350,18 @@ public sealed partial class FlightRecorder : IAsyncDisposable
         active.LostByWriter += unwritten + active.Subscription.Reader.Count;
         LogFailed(_logger, error, active.Session.Id, reason);
         Update(s => s with { State = RecorderState.Failed, RecordsDropped = active.Dropped, LastError = message });
+        active.FailureReason = reason;
+        await TryMarkInterruptedAsync(active).ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// Saves the Interrupted status and its reason. On a full disk this can fail too; Stop tries
+    /// again (the user may have freed space by then), and otherwise the startup recovery scan
+    /// marks the session and checks its records.
+    /// </summary>
+    private async Task TryMarkInterruptedAsync(Active active)
+    {
+        var reason = active.FailureReason ?? WriteFailedReason;
         try
         {
             var now = _time.GetUtcNow();
@@ -362,11 +377,13 @@ public sealed partial class FlightRecorder : IAsyncDisposable
                     CancellationToken.None).ConfigureAwait(false);
                 await uow.CommitAsync(CancellationToken.None).ConfigureAwait(false);
             }
+
+            active.MarkedInterrupted = true;
         }
         catch (PersistenceException ex)
         {
-            // The disk may still be full. The session stays "Recording" and the startup recovery
-            // scan will mark it Interrupted and check its records.
+            // The disk may still be full. The session stays "Recording" until Stop or the startup
+            // recovery scan marks it.
             LogCouldNotMarkInterrupted(_logger, ex, active.Session.Id);
         }
     }
@@ -413,6 +430,10 @@ public sealed partial class FlightRecorder : IAsyncDisposable
         public long ReportedDrops { get; set; }
 
         public bool Failed { get; set; }
+
+        public string? FailureReason { get; set; }
+
+        public bool MarkedInterrupted { get; set; }
 
         public long Dropped => Subscription.Dropped + LostByWriter;
     }
