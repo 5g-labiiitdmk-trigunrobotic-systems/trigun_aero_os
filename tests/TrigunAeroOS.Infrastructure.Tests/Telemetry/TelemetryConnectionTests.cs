@@ -190,6 +190,39 @@ public sealed class TelemetryConnectionTests
     }
 
     [Theory]
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(13)]
+    public async Task A_damaged_replay_file_plays_what_is_intact_and_counts_the_rest(int seed)
+    {
+        // Phase 7: damaged protocol input end to end, through the real reader and pipeline.
+        await using var t = await Rig.CreateAsync(new SimulatorOptions());
+        var frames = Enumerable.Range(0, 200)
+            .SelectMany(i => TrigunSimProtocol.Frame(TrigunSimProtocol.Position, (ushort)i, TrigunSimProtocol.PositionPayload(1, 1_000_000 + i, 100_000_000, 200_000_000, 1000, 500)))
+            .ToArray();
+        var random = new Random(seed);
+        for (var i = 0; i < 40; i++)
+        {
+            frames[random.Next(frames.Length)] = (byte)random.Next(256);
+        }
+
+        await File.WriteAllBytesAsync(Path.Combine(t.Harness.Db.Paths.Flights, "damaged.tsim"), frames);
+        using var subscription = await t.Manager.SubscribeAsync(Ct);
+
+        await t.Manager.ConnectAsync(new TransportProfile(TransportKind.Replay, ReplayFileName: "damaged.tsim"), Ct);
+        await Until(() => t.Manager.State == ConnectionState.Disconnected);
+
+        var counters = t.Manager.Diagnostics.Read();
+        Assert.InRange(subscription.Reader.Count, 150, 199);
+        Assert.True(counters.DecodeProblems.Values.Sum() > 0);
+        Assert.Equal(frames.Length, counters.Bytes);
+        while (subscription.Reader.TryRead(out var sample))
+        {
+            Assert.InRange(sample.Latitude ?? 0, -90, 90);
+        }
+    }
+
+    [Theory]
     [InlineData("../outside.tsim")]
     [InlineData("C:\\Windows\\evil.tsim")]
     [InlineData("/etc/passwd")]

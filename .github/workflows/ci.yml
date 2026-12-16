@@ -46,12 +46,40 @@ jobs:
 
       - name: Test
         run: ./scripts/test.ps1 -Configuration Release -NoBuild
+        env:
+          # The UI automation test saves a screenshot of each screen here (uploaded with the test results).
+          TRIGUN_SCREENSHOT_DIR: ${{ github.workspace }}/TestResults/screenshots
 
       - name: Check for vulnerable packages
         run: |
           $report = dotnet list TrigunAeroOS.sln package --vulnerable --include-transitive
           $report | Write-Host
           if ($report -match 'has the following vulnerable packages') { throw 'Vulnerable packages found.' }
+
+      - name: Publish release candidate (unsigned, no installer until Phase 9)
+        run: |
+          dotnet publish src/TrigunAeroOS.Desktop/TrigunAeroOS.Desktop.csproj --configuration Release --no-build --output artifacts/TrigunAeroOS
+          dotnet publish src/TrigunAeroOS.AdminTool/TrigunAeroOS.AdminTool.csproj --configuration Release --no-build --output artifacts/TrigunAeroOS
+          Get-ChildItem artifacts/TrigunAeroOS -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content artifacts/SHA256SUMS.txt
+          Move-Item artifacts/SHA256SUMS.txt artifacts/TrigunAeroOS/
+
+      - name: Upload release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrigunAeroOS-release-candidate
+          path: artifacts/TrigunAeroOS/
+          if-no-files-found: error
+
+      - name: Print screenshots into the log
+        # Some reviewers can read job logs but not download artifacts; each PNG is printed as
+        # base64 between markers so it can be rebuilt from the log.
+        if: always()
+        run: |
+          Get-ChildItem TestResults/screenshots/*.png -ErrorAction SilentlyContinue | ForEach-Object {
+            "=== SCREENSHOT BEGIN $($_.Name)"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName), 'InsertLineBreaks')
+            "=== SCREENSHOT END $($_.Name)"
+          }
 
       - name: Upload test results
         if: always()

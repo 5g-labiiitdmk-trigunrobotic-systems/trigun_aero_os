@@ -37,7 +37,7 @@ public sealed partial class AnalyticsViewModel(ShellViewModel shell) : PageViewM
         SelectedSession ??= Sessions.FirstOrDefault();
     });
 
-    partial void OnSelectedSessionChanged(SessionRow? value) => _ = RunAsync(async () =>
+    partial void OnSelectedSessionChanged(SessionRow? value) => _ = RunWhenFreeAsync(async () =>
     {
         Facts.Clear();
         Altitudes = [];

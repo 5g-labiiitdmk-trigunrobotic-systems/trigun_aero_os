@@ -23,6 +23,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The UI automation test starts the real composition root. -->
+    <InternalsVisibleTo Include="TrigunAeroOS.Desktop.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\..\config\appsettings*.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

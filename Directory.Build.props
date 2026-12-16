@@ -28,7 +28,8 @@
 
     <Company>Trigun Robotic Systems</Company>
     <Product>Trigun AeroOS</Product>
-    <Version>0.1.0</Version>
-    <InformationalVersion>0.1.0-phase1</InformationalVersion>
+    <Version>0.7.0</Version>
+    <!-- Phase 7 release candidate. Unsigned and without an installer until Phase 9. -->
+    <InformationalVersion>0.7.0-rc.1</InformationalVersion>
   </PropertyGroup>
 </Project>

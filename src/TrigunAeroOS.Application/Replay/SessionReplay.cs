@@ -82,7 +82,6 @@ public sealed class SessionReplay : IAsyncDisposable
     private double _speed = 1;
     private ReplayState _state = ReplayState.Ready;
     private long _published;
-    private long _dropped;
 
     internal SessionReplay(FlightSession session, IUnitOfWorkFactory unitOfWork, TimeProvider time, TimeSpan staleAfter, int queueCapacity)
     {
@@ -90,9 +89,10 @@ public sealed class SessionReplay : IAsyncDisposable
         _unitOfWork = unitOfWork;
         _time = time;
         Telemetry = new TelemetryState(_clock, _ => staleAfter);
+        // Replay reads from the database, so unlike live telemetry it can simply wait for a slow
+        // reader instead of dropping frames (Phase 7 defect D-2: at high speed it skipped most).
         _frames = Channel.CreateBounded<ReplayFrame>(
-            new BoundedChannelOptions(queueCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleWriter = true },
-            _ => Interlocked.Increment(ref _dropped));
+            new BoundedChannelOptions(queueCapacity) { FullMode = BoundedChannelFullMode.Wait, SingleWriter = true });
     }
 
     public FlightSession Session { get; }
@@ -106,9 +106,6 @@ public sealed class SessionReplay : IAsyncDisposable
     public DateTimeOffset? Position => _clock.Position;
 
     public long Published => Interlocked.Read(ref _published);
-
-    /// <summary>Frames a slow reader missed.</summary>
-    public long Dropped => Interlocked.Read(ref _dropped);
 
     public ReplayState State
     {
@@ -210,7 +207,7 @@ public sealed class SessionReplay : IAsyncDisposable
 
                     var sample = record.Sample;
                     Telemetry.Apply(sample, new TelemetryCheck(new Dictionary<TelemetryField, TelemetryRejection>(), null));
-                    _frames.Writer.TryWrite(new ReplayFrame(Session.Id, record.Index, at, sample));
+                    await _frames.Writer.WriteAsync(new ReplayFrame(Session.Id, record.Index, at, sample), token).ConfigureAwait(false);
                     Interlocked.Increment(ref _published);
                     cursor = new ReplayCursor(at, record.Index);
                 }

@@ -96,7 +96,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
 
     public override Task LoadAsync() => RunAsync(ReloadAsync);
 
-    partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunAsync(LoadMissionAsync);
+    partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunWhenFreeAsync(LoadMissionAsync);
 
     [RelayCommand]
     private Task CreateAsync() => RunAsync(async () =>
@@ -148,7 +148,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
         }
 
         await LoadMissionAsync().ConfigureAwait(true);
-        Message = "Saved. Validate again before flying: any change withdraws readiness.";
+        Message = "Saved. Press Check again before flying: any change withdraws readiness.";
     });
 
     [RelayCommand]

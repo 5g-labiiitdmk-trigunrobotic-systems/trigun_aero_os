@@ -92,8 +92,13 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsSignedIn { get; set; }
 
+    /// <summary>Name and role of the signed-in user, shown as the user chip's tooltip.</summary>
     [ObservableProperty]
     public partial string UserText { get; set; } = string.Empty;
+
+    /// <summary>Short name shown on the header's user chip.</summary>
+    [ObservableProperty]
+    public partial string UserName { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial int WarningCount { get; set; }
@@ -184,6 +189,7 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             IsSignedIn = true;
             UserText = principal.DisplayName + " · " + principal.Role;
+            UserName = principal.DisplayName;
             _ = NavigateAsync(Section.MissionControl);
             _ = message;
         }
@@ -339,6 +345,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
         IsSignedIn = false;
         UserText = string.Empty;
+        UserName = string.Empty;
     }
 
     private async Task RefreshDiagnosticsAsync()

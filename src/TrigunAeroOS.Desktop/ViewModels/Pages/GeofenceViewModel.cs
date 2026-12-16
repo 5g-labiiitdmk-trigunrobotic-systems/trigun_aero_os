@@ -52,7 +52,7 @@ public sealed partial class GeofenceViewModel(ShellViewModel shell) : PageViewMo
         SelectedMission ??= Missions.FirstOrDefault();
     });
 
-    partial void OnSelectedMissionChanged(Application.Abstractions.Persistence.MissionSummary? value) => _ = RunAsync(ReloadAsync);
+    partial void OnSelectedMissionChanged(Application.Abstractions.Persistence.MissionSummary? value) => _ = RunWhenFreeAsync(ReloadAsync);
 
     partial void OnSelectedGeofenceChanged(Geofence? value)
     {
