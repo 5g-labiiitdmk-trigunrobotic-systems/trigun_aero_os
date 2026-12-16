@@ -622,3 +622,51 @@ Keep everything compatible with a permissive licence: FFmpeg only as an LGPL bui
 
 - Linux: build clean, format clean, Application, Architecture and Infrastructure tests pass.
 - Windows CI runs the UI automation test, which fails on any WPF binding error, and prints new screenshots into the job log.
+
+## Entry 10: Restyle every screen to the owner's new design
+
+**Task:** The owner sent a Claude Design canvas (9 screens in dark and light, plus a WPF token sheet) and asked for the UI to be "exactly same". See ADR-0014.
+
+**Approach:** The work is stacked on the Phase 7 branch (PR #5), because PR #5 holds the UI test that takes the review screenshots and had not been merged yet. Only the look and layout changed; every command, permission check and service call works as before. Where the design shows something the application cannot do yet, the element is drawn but disabled, or shows "—", with a tooltip saying why (asked on a decision card; this is the recommended option).
+
+| Change | Why |
+|---|---|
+| `Themes/Palette.Dark.xaml` and `Palette.Light.xaml`, generated from the design's token sheet, same keys in both | The design defines two themes from one set of named colours |
+| `ThemeManager` swaps the palette at run time; Settings has Dark / Light / Match Windows | The design asks for a theme switch in Settings |
+| Every palette colour read with `DynamicResource`; tone colours via the `ToneAssist.Tone` attached property and style triggers instead of converters | A `StaticResource` or a converter keeps the old colour after a theme switch |
+| `IUserPreferenceStore` (Application) and `UserPreferenceStore` (Infrastructure, JSON per Windows user under the data root) | The theme and rail choice must survive a restart; screens may not touch files (ADR-0002) |
+| IBM Plex Sans and Mono embedded, OFL licence shipped and listed in `LICENSES.md` | The design's type; OFL is permissive, so it fits the open-source plan |
+| `Themes/Icons.xaml` (55 line icons from the design) and `IconView` | The design's icon set, drawn the same way at every size and in both themes |
+| `Theme.xaml` rewritten: text styles, panels, buttons (primary, danger, ghost, strip, unavailable), inputs, switch, segments, tables, scrollbars, rail items | The token sheet's components |
+| Shell: 28 px status strip (link, GPS, battery, mode, armed, recording, alerts, user, UTC), 168 / 48 px collapsible rail, Settings at the foot of the rail | Design layout. MODE and ARMED show "—": the test protocol does not report them |
+| Mission Control: full-height map with overlays (map modes, zoom, mission chip, no-vehicle card), control strip, right column with PFD, telemetry, video and messages | Map-first layout from the design |
+| New `PrimaryFlightDisplay` and `Meter` controls; `MapView` and `LineChart` redrawn in the design's style; `ArcGauge` removed | Instrument-style telemetry from the design |
+| Planner, Flight Operations, Live Feed, Fleet, Data & Media, Analytics, Geofence and Settings rebuilt on the toolbar + panel layout | Design layout for each screen |
+| Planner check panel lists each issue as a PASS / WARN / FAIL line (`CheckLine`) | Design's check list, filled from the real validation result |
+| Live status keeps the last 50 status changes as messages | The design's Messages panel, from real events only |
+| Flight-control buttons stay disabled with the safety-specification tooltip (dashed "unavailable" style) | ADR-0012 decision 3 still applies |
+| Tests: palettes have the same keys; no `StaticResource` for palette brushes; XAML smoke test builds every page in both themes; UI test captures every screen in dark (01–09) and light (10–18); preference store tests | Keep the two themes in step and catch missing resources before run time |
+
+### Verification
+
+- Linux: whole solution builds with 0 warnings and 0 errors; format check clean; Architecture, Domain, Application and Infrastructure tests pass.
+- Windows CI runs the XAML smoke tests and the UI automation test (fails on any binding error) and prints the 18 screenshots into the job log.
+
+### Open items
+
+- Decided 2026-12-15: the owner chose "Exact look, real data only" for the design's features that do not exist yet (ADR-0014 decision 5).
+- Owner to confirm ADR-0014; the autopilot choice for the safety specification is still open.
+
+### Fixes after the first Windows screenshots
+
+The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,440 × 900, so these fixes make the screens fit the 1,100-pixel minimum.
+
+| Change | Why |
+|---|---|
+| Icon paths that start with a relative move (`m`) now start from (0,0) | Joining an icon's paths made the second path start where the first ended, which broke Analytics, Live Feed, Abort, chevrons and others |
+| Combo boxes show the item name (`ItemTemplateSelector` in the template) | The mission and vehicle boxes showed the type name instead of `DisplayMemberPath` |
+| The map numbers every waypoint from 1; "H" marks the first position seen on the connection, only on Mission Control | The first waypoint was drawn as home, so waypoint 5 seemed to be missing |
+| Mission Control: layer buttons and mission chip side by side; control strip buttons share the width; video panel shrinks on short windows so Messages stays visible; "No vehicle" card centred | Elements overlapped or were cut off at the minimum size |
+| PFD tape numbers stay clear of the "GS m/s" and "ALT m" captions; the altitude profile leaves room for point labels; the "No basemap" note moves above the scale bar on narrow maps | Text overlapped |
+| Status strip cells 2 px narrower each side, user name capped at 120 px | The alert count was hidden at the minimum width |
+| Second screenshot pass: the cursor readout moves to the top right of the map, so the control strip gets the full map width; the empty video panel keeps only the icon, title and button (details in the tooltip) so it fits a short window; "Centre on home" re-checks whether it can run when the map changes | The strip buttons were squeezed to icons, and "Centre on home" stayed disabled after live data arrived |

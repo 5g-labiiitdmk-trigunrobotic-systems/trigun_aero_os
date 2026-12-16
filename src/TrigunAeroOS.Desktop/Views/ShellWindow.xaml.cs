@@ -26,6 +26,7 @@ public partial class ShellWindow
         InitializeComponent();
         _viewModel = viewModel;
         DataContext = viewModel;
+        viewModel.ApplyTheme();
 
         _sessionTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = SessionCheckInterval };
         _sessionTimer.Tick += async (_, _) => await _viewModel.CheckSessionAsync().ConfigureAwait(true);

@@ -72,6 +72,9 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
 
     public ObservableCollection<ValidationIssue> Issues { get; } = [];
 
+    /// <summary>The check results as the design shows them: one line per issue, worst first.</summary>
+    public ObservableCollection<CheckLine> CheckLines { get; } = [];
+
     public IReadOnlyList<AltitudeReference> References { get; } = [AltitudeReference.RelativeToHome, AltitudeReference.AboveMeanSeaLevel, AltitudeReference.AboveTerrain];
 
     public IFileDialogs Dialogs { get; init; } = new WindowsFileDialogs();
@@ -93,6 +96,26 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
 
     [ObservableProperty]
     public partial MapScene Scene { get; set; } = MapScene.Empty;
+
+    /// <summary>"Ready" or "Not ready", for the tag beside the checks.</summary>
+    [ObservableProperty]
+    public partial string ReadinessTag { get; set; } = Display.Missing;
+
+    [ObservableProperty]
+    public partial Tone ReadinessTone { get; set; } = Tone.Neutral;
+
+    /// <summary>Planned waypoint altitudes in order, for the altitude profile under the map.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<double> PlannedAltitudes { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string ProfileSummary { get; set; } = string.Empty;
+
+    public int ErrorCount => Issues.Count(i => i.Severity == IssueSeverity.Error);
+
+    public int WarningCount => Issues.Count(i => i.Severity == IssueSeverity.Warning);
+
+    public bool HasIssues => Issues.Count > 0;
 
     public override Task LoadAsync() => RunAsync(ReloadAsync);
 
@@ -116,6 +139,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
         row.Number = Waypoints.Count + 1;
         Waypoints.Add(row);
         SelectedWaypoint = row;
+        UpdateProfile();
     }
 
     [RelayCommand]
@@ -128,6 +152,8 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
             {
                 Waypoints[i].Number = i + 1;
             }
+
+            UpdateProfile();
         }
     }
 
@@ -166,6 +192,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
             Issues.Add(issue);
         }
 
+        RaiseCheckCounts();
         Message = result.IsValid
             ? $"Validation passed with {result.Warnings.Count} warning(s)."
             : $"Validation found {result.Errors.Count} error(s) and {result.Warnings.Count} warning(s).";
@@ -241,9 +268,13 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
     {
         Waypoints.Clear();
         Issues.Clear();
+        RaiseCheckCounts();
+        UpdateProfile();
         if (SelectedMission is not { } summary)
         {
             Readiness = Display.Missing;
+            ReadinessTag = Display.Missing;
+            ReadinessTone = Tone.Neutral;
             Scene = MapScene.Empty;
             return;
         }
@@ -259,6 +290,7 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
             Waypoints.Add(WaypointRow.From(mission.Waypoints[i], i + 1));
         }
 
+        UpdateProfile();
         SelectedVehicle = Vehicles.FirstOrDefault(v => v.Id == mission.VehicleId);
         var zones = await Services.Geofences.ListAsync(mission.Id, None).ConfigureAwait(true);
         Scene = MissionFacts.Scene(mission, zones, [], null, null);
@@ -269,5 +301,54 @@ public sealed partial class MissionPlannerViewModel(ShellViewModel shell) : Page
     {
         var readiness = await Services.Missions.GetReadinessAsync(missionId, None).ConfigureAwait(true);
         Readiness = readiness.IsReady ? "Ready: the latest validation passed and nothing has changed since." : "Not ready: " + readiness.Reason;
+        ReadinessTag = readiness.IsReady ? "Ready" : "Not ready";
+        ReadinessTone = readiness.IsReady ? Tone.Good : Tone.Warning;
+    }
+
+    private void RaiseCheckCounts()
+    {
+        CheckLines.Clear();
+        foreach (var issue in Issues)
+        {
+            CheckLines.Add(CheckLine.From(issue));
+        }
+
+        OnPropertyChanged(nameof(ErrorCount));
+        OnPropertyChanged(nameof(WarningCount));
+        OnPropertyChanged(nameof(HasIssues));
+    }
+
+    /// <summary>Altitudes as typed (rows that do not parse are left out) and the route summary.</summary>
+    private void UpdateProfile()
+    {
+        var altitudes = new List<double>();
+        foreach (var row in Waypoints)
+        {
+            if (double.TryParse(row.Altitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a)
+                || double.TryParse(row.Altitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out a))
+            {
+                altitudes.Add(a);
+            }
+        }
+
+        PlannedAltitudes = altitudes;
+        ProfileSummary = altitudes.Count == 0
+            ? "No waypoints"
+            : $"{Waypoints.Count} waypoints · max {altitudes.Max():0} m";
+    }
+}
+
+/// <summary>One line of the planner's check panel.</summary>
+public sealed record CheckLine(Tone Tone, string Icon, string Word, string Where, string Message)
+{
+    public static CheckLine From(ValidationIssue issue)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+        var where = issue.WaypointIndex is int index
+            ? "WP " + (index + 1).ToString(CultureInfo.InvariantCulture)
+            : string.Empty;
+        return issue.Severity == IssueSeverity.Error
+            ? new CheckLine(Tone.Bad, "Fail", "FAIL", where, issue.Message)
+            : new CheckLine(Tone.Warning, "Warning", "WARN", where, issue.Message);
     }
 }

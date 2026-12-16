@@ -1,0 +1,42 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        Dark palette from the owner's design of 2026-12-15 ("Design tokens for WPF" sheet).
+        Palette.Dark.xaml and Palette.Light.xaml hold the same brush keys. ThemeManager swaps one
+        for the other at run time, so styles and screens must read them with DynamicResource.
+        Keep both files in step when a key is added.
+    -->
+    <SolidColorBrush x:Key="Brush.Bg.App" Color="#0E1116" /> <!-- App background, map letterbox -->
+    <SolidColorBrush x:Key="Brush.Bg.Panel" Color="#12161C" /> <!-- Panels, rail, status strip -->
+    <SolidColorBrush x:Key="Brush.Bg.Raised" Color="#161B22" /> <!-- Panel and table headers -->
+    <SolidColorBrush x:Key="Brush.Bg.Hover" Color="#1F2631" /> <!-- Hover, selected row, buttons -->
+    <SolidColorBrush x:Key="Brush.Border.Hairline" Color="#262D38" /> <!-- 1 px panel and row dividers -->
+    <SolidColorBrush x:Key="Brush.Border.Control" Color="#5B687B" /> <!-- Control outlines (3:1) -->
+    <SolidColorBrush x:Key="Brush.Text.Primary" Color="#E6EAF0" /> <!-- Values, labels -->
+    <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#A3AEBD" /> <!-- Secondary text -->
+    <SolidColorBrush x:Key="Brush.Text.Tertiary" Color="#8591A2" /> <!-- Captions, units -->
+    <SolidColorBrush x:Key="Brush.Accent" Color="#2BC4DC" /> <!-- Selection, own vehicle track -->
+    <SolidColorBrush x:Key="Brush.Accent.Text" Color="#031418" /> <!-- Text on accent fill -->
+    <SolidColorBrush x:Key="Brush.Accent.Tint" Color="#242BC4DC" /> <!-- Active tool, toggle track -->
+    <SolidColorBrush x:Key="Brush.Status.Ok.Text" Color="#3DD68C" /> <!-- OK text -->
+    <SolidColorBrush x:Key="Brush.Status.Ok.Fill" Color="#3DD68C" /> <!-- OK dots and bars -->
+    <SolidColorBrush x:Key="Brush.Status.Ok.Tint" Color="#213DD68C" /> <!-- OK tag background -->
+    <SolidColorBrush x:Key="Brush.Status.Caution.Text" Color="#F2B134" /> <!-- Caution text -->
+    <SolidColorBrush x:Key="Brush.Status.Caution.Fill" Color="#F2B134" /> <!-- Caution dots and bars -->
+    <SolidColorBrush x:Key="Brush.Status.Caution.Tint" Color="#24F2B134" /> <!-- Caution tag background -->
+    <SolidColorBrush x:Key="Brush.Status.Critical.Text" Color="#FF6B66" /> <!-- Critical text -->
+    <SolidColorBrush x:Key="Brush.Status.Critical.Fill" Color="#FF6B66" /> <!-- Critical dots, no-fly zones -->
+    <SolidColorBrush x:Key="Brush.Status.Critical.Tint" Color="#24FF6B66" /> <!-- Critical tag background -->
+    <SolidColorBrush x:Key="Brush.Danger.Solid" Color="#D0302B" /> <!-- Abort, destructive buttons -->
+    <SolidColorBrush x:Key="Brush.Danger.Text" Color="#FFFFFF" /> <!-- Text on danger fill -->
+    <SolidColorBrush x:Key="Brush.Input.Bg" Color="#0B0E12" /> <!-- Input wells -->
+    <SolidColorBrush x:Key="Brush.Scrim" Color="#A8040609" /> <!-- Behind modal dialogs -->
+    <SolidColorBrush x:Key="Brush.Map.OutsideFence" Color="#4D000000" /> <!-- Area outside inclusion zone -->
+    <SolidColorBrush x:Key="Brush.Map.Base" Color="#151B17" /> <!-- Basemap ground tone -->
+    <SolidColorBrush x:Key="Brush.Map.Halo" Color="#0E1116" /> <!-- Halo behind map labels -->
+    <SolidColorBrush x:Key="Brush.Map.Contour" Color="#1FAAB9A0" /> <!-- Grid and contour lines on the map -->
+    <SolidColorBrush x:Key="Brush.Pfd.Sky" Color="#1D3B4B" /> <!-- Attitude indicator sky -->
+    <SolidColorBrush x:Key="Brush.Pfd.Ground" Color="#3A3027" /> <!-- Attitude indicator ground -->
+    <SolidColorBrush x:Key="Brush.Chart.Series2" Color="#8FA3BF" /> <!-- Second chart series -->
+    <SolidColorBrush x:Key="Brush.Chart.Series3" Color="#B9AA86" /> <!-- Third chart series -->
+</ResourceDictionary>

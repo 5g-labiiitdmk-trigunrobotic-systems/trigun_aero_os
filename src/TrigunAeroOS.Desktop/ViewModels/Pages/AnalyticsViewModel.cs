@@ -26,6 +26,25 @@ public sealed partial class AnalyticsViewModel(ShellViewModel shell) : PageViewM
     [ObservableProperty]
     public partial string ProfileNote { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial IReadOnlyList<double> Speeds { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<double> Voltages { get; set; } = [];
+
+    /// <summary>Chart header summaries, such as "max 119.2".</summary>
+    [ObservableProperty]
+    public partial string AltitudeNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SpeedNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string VoltageNote { get; set; } = string.Empty;
+
+    /// <summary>The breadcrumb's last part: the selected flight's start time.</summary>
+    public string SelectedTitle => SelectedSession?.Started ?? "No flight selected";
+
     public override Task LoadAsync() => RunAsync(async () =>
     {
         Sessions.Clear();
@@ -41,7 +60,11 @@ public sealed partial class AnalyticsViewModel(ShellViewModel shell) : PageViewM
     {
         Facts.Clear();
         Altitudes = [];
+        Speeds = [];
+        Voltages = [];
+        AltitudeNote = SpeedNote = VoltageNote = string.Empty;
         Scene = MapScene.Empty;
+        OnPropertyChanged(nameof(SelectedTitle));
         if (value is null)
         {
             return;
@@ -61,6 +84,11 @@ public sealed partial class AnalyticsViewModel(ShellViewModel shell) : PageViewM
 
         var records = await Services.History.ReadRecordsAsync(value.Session.Id, 0, Application.FlightLogs.FlightHistoryService.MaxRecordPage, None).ConfigureAwait(true);
         Altitudes = [.. records.Where(r => r.Sample.AltitudeRelativeMeters is not null).Select(r => r.Sample.AltitudeRelativeMeters!.Value)];
+        Speeds = [.. records.Where(r => r.Sample.GroundSpeedMetersPerSecond is not null).Select(r => r.Sample.GroundSpeedMetersPerSecond!.Value)];
+        Voltages = [.. records.Where(r => r.Sample.BatteryVoltage is not null).Select(r => r.Sample.BatteryVoltage!.Value)];
+        AltitudeNote = Altitudes.Count == 0 ? "no data" : string.Create(CultureInfo.CurrentCulture, $"max {Altitudes.Max():0.0}");
+        SpeedNote = Speeds.Count == 0 ? "no data" : string.Create(CultureInfo.CurrentCulture, $"max {Speeds.Max():0.0} · avg {Speeds.Average():0.0}");
+        VoltageNote = Voltages.Count == 0 ? "no data" : string.Create(CultureInfo.CurrentCulture, $"{Voltages[0]:0.0} → {Voltages[^1]:0.0} · min {Voltages.Min():0.0}");
         Scene = new MapScene([], [], [.. records.Where(r => r.Sample.Latitude is not null && r.Sample.Longitude is not null).Select(r => (r.Sample.Latitude!.Value, r.Sample.Longitude!.Value))], null, null);
         ProfileNote = records.Count < s.RecordCount ? $"Showing the first {records.Count} of {s.RecordCount} samples." : string.Empty;
     });

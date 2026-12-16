@@ -18,8 +18,16 @@ namespace TrigunAeroOS.Desktop.ViewModels;
 /// </summary>
 public sealed partial class LiveStatusViewModel(DesktopServices services) : ObservableObject
 {
+    /// <summary>The message list keeps this many lines, newest first.</summary>
+    private const int MessageLimit = 50;
+
     private readonly TelemetryHistory _history = new();
+    private readonly Dictionary<string, string> _lastValues = new(StringComparer.Ordinal);
+    private DateTimeOffset? _recordingSince;
     private (double Latitude, double Longitude)? _home;
+
+    /// <summary>The first position seen on this connection, which "distance from home" is measured from.</summary>
+    public (double Latitude, double Longitude)? Home => _home;
     private ConnectionState _lastState = ConnectionState.Disconnected;
 
     [ObservableProperty]
@@ -44,6 +52,20 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
     public partial string OverallText { get; set; } = "System healthy";
 
     public ObservableCollection<StatusItem> SystemStatus { get; } = [];
+
+    /// <summary>
+    /// What changed and when (link, GPS, battery, camera, recording), newest first. Built from the
+    /// same status the strip shows, so nothing appears here that the application did not observe.
+    /// </summary>
+    public ObservableCollection<LiveMessage> Messages { get; } = [];
+
+    /// <summary>Time since the current recording started ("00:12:41"), or "OFF".</summary>
+    [ObservableProperty]
+    public partial string RecordingClock { get; set; } = "OFF";
+
+    /// <summary>True while a recording runs (the strip's red dot).</summary>
+    [ObservableProperty]
+    public partial bool IsRecording { get; set; }
 
     [ObservableProperty]
     public partial double? AltitudeMeters { get; set; }
@@ -104,6 +126,32 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
     public string LongitudeText => Display.Longitude(Longitude);
 
     public string DistanceText => DistanceFromHomeMeters is { } d && d >= 1000 ? Display.Number(d / 1000, "km") : Display.Number(DistanceFromHomeMeters, "m", 0);
+
+    /// <summary>Status strip texts: short, upper case, "—" when unknown.</summary>
+    public string LinkStripText => Link.Tone == Tone.Neutral && Link.Value == "Not connected" ? "NO VEHICLE" : Link.Value.ToUpperInvariant();
+
+    public string GpsStripText => Gps.Tone == Tone.Neutral ? Display.Missing : Gps.Value.ToUpperInvariant();
+
+    public string BatteryPercentText => BatteryPercent is null ? Display.Missing : Display.Number(BatteryPercent, "%", 0).Replace(" ", string.Empty, StringComparison.Ordinal);
+
+    public string BatteryVoltsText => Display.Number(BatteryVolts, "V");
+
+    /// <summary>Battery level 0–1 for the telemetry bar.</summary>
+    public double BatteryFraction => BatteryPercent is { } p ? Math.Clamp(p / 100, 0, 1) : 0;
+
+    public string AltitudeValue => Display.Number(AltitudeMeters, string.Empty, 1).Trim();
+
+    public string SpeedValue => Display.Number(SpeedMetersPerSecond, string.Empty, 1).Trim();
+
+    public string DistanceValue => DistanceFromHomeMeters is { } d && d >= 1000 ? Display.Number(d / 1000, string.Empty, 2).Trim() : Display.Number(DistanceFromHomeMeters, string.Empty, 0).Trim();
+
+    public string DistanceUnit => DistanceFromHomeMeters is >= 1000 ? "km" : "m";
+
+    public string HeadingValue => HeadingDegrees is { } h ? ((((int)Math.Round(h)) % 360 + 360) % 360).ToString("000", System.Globalization.CultureInfo.InvariantCulture) + "°" : Display.Missing;
+
+    public bool HasAttitude => RollDegrees is not null && PitchDegrees is not null;
+
+    public string AttitudeCaption => HasAttitude ? "ATT · GPS" : "NO DATA";
 
     public string RollText => Display.Number(RollDegrees, "°");
 
@@ -172,6 +220,26 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
         }
 
         Overall = LiveSummary.Overall(SystemStatus);
+        var now = services.Time.GetUtcNow();
+        foreach (var item in SystemStatus)
+        {
+            Note(now, item);
+        }
+
+        if (Recording.Value.StartsWith("Active", StringComparison.Ordinal))
+        {
+            _recordingSince ??= now;
+            var elapsed = now - _recordingSince.Value;
+            RecordingClock = $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+            IsRecording = true;
+        }
+        else
+        {
+            _recordingSince = null;
+            RecordingClock = "OFF";
+            IsRecording = false;
+        }
+
         OverallText = Overall switch
         {
             Tone.Bad => "Needs attention",
@@ -181,6 +249,23 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
 
         RefreshVideo();
         OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>Adds a message when an item's value changed since the last tick (not on the first sight of "off").</summary>
+    private void Note(DateTimeOffset now, StatusItem item)
+    {
+        var seen = _lastValues.TryGetValue(item.Label, out var last);
+        _lastValues[item.Label] = item.Value;
+        if ((seen && last == item.Value) || (!seen && item.Tone == Tone.Neutral))
+        {
+            return;
+        }
+
+        Messages.Insert(0, new LiveMessage(now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), item.Label + " → " + item.Value, item.Tone));
+        while (Messages.Count > MessageLimit)
+        {
+            Messages.RemoveAt(Messages.Count - 1);
+        }
     }
 
     public void SetStorage(long? freeBytes) => StorageText = freeBytes is null ? Display.Missing : Display.Bytes(freeBytes) + " free";
@@ -228,3 +313,6 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
         return bitmap;
     }
 }
+
+/// <summary>One line of the Messages panel: UTC time, what changed, and its status tone.</summary>
+public sealed record LiveMessage(string Time, string Text, Tone Tone);

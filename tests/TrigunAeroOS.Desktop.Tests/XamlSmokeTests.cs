@@ -1,4 +1,5 @@
 using System.Windows;
+using TrigunAeroOS.Desktop.Themes;
 using TrigunAeroOS.Desktop.ViewModels.Pages;
 
 namespace TrigunAeroOS.Desktop.Tests;
@@ -26,9 +27,37 @@ public sealed class XamlSmokeTests
     public void Theme_loads_and_every_page_template_builds() => WpfThread.Run(() =>
     {
         var app = System.Windows.Application.Current;
-        Assert.NotNull(app.TryFindResource("AccentBrush"));
+        Assert.NotNull(app.TryFindResource("Brush.Accent"));
         Assert.NotNull(app.TryFindResource("NavItem"));
+        Assert.NotNull(app.TryFindResource("Icon.MissionControl"));
 
+        BuildEveryTemplate();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void Light_theme_loads_and_every_page_template_builds() => WpfThread.Run(() =>
+    {
+        var app = System.Windows.Application.Current;
+        var dark = (System.Windows.Media.SolidColorBrush)app.FindResource("Brush.Bg.App");
+        try
+        {
+            ThemeManager.Apply(ThemeChoice.Light);
+            var light = (System.Windows.Media.SolidColorBrush)app.FindResource("Brush.Bg.App");
+            Assert.NotEqual(dark.Color, light.Color);
+            Assert.True(ThemeManager.IsLight);
+            BuildEveryTemplate();
+        }
+        finally
+        {
+            ThemeManager.Apply(ThemeChoice.Dark);
+        }
+
+        return Task.CompletedTask;
+    });
+
+    private static void BuildEveryTemplate()
+    {
         var templates = new ResourceDictionary
         {
             Source = new Uri("pack://application:,,,/TrigunAeroOS;component/Views/PageTemplates.xaml", UriKind.Absolute),
@@ -40,7 +69,5 @@ public sealed class XamlSmokeTests
             Assert.True(template is not null, "No template for " + type.Name);
             Assert.NotNull(template.LoadContent());
         }
-
-        return Task.CompletedTask;
-    });
+    }
 }

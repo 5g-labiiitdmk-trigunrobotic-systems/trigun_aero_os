@@ -37,6 +37,7 @@ public sealed record DesktopServices(
     VideoStreamMonitor Video,
     DiagnosticsService Diagnostics,
     IStorageHealthProbe Storage,
+    IUserPreferenceStore Preferences,
     IOptions<AppSettings> Settings,
     TimeProvider Time,
     ILoggerFactory LoggerFactory);

@@ -6,15 +6,21 @@
         xmlns:vm="clr-namespace:TrigunAeroOS.Desktop.ViewModels"
         xmlns:pages="clr-namespace:TrigunAeroOS.Desktop.ViewModels.Pages"
         xmlns:b="clr-namespace:TrigunAeroOS.Desktop.Behaviors"
+        xmlns:c="clr-namespace:TrigunAeroOS.Desktop.Controls"
+        xmlns:t="clr-namespace:TrigunAeroOS.Desktop.Themes"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
         Title="{Binding Title}"
         Width="1440" Height="900" MinWidth="1100" MinHeight="700"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBrush}">
+        Background="{DynamicResource Brush.Bg.App}"
+        Foreground="{DynamicResource Brush.Text.Primary}"
+        FontFamily="{StaticResource Font.Sans}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <!--
-        Layout from the owner's mockup of 2026-12-10: header with status pills, side menu,
-        page area and a status bar. Pages are drawn by the templates in PageTemplates.xaml.
+        Shell from the owner's design of 2026-12-15 (ADR-0014): one 28 px status strip across the
+        top (the old header and status bar merged), the navigation rail on the left (168 px, or
+        48 px collapsed) and the page. Each page draws its own 30 px breadcrumb and toolbar row.
         The sign-in screens below are only used when Security:SignInMode is Password.
     -->
     <Window.Resources>
@@ -24,13 +30,13 @@
             </ResourceDictionary.MergedDictionaries>
 
         <DataTemplate DataType="{x:Type pages:NoticeViewModel}">
-            <Border Style="{StaticResource Card}" MaxWidth="560" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14" />
+            <Border Style="{StaticResource Panel}" MaxWidth="560" Margin="16" Padding="16" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
             </Border>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type pages:FirstRunViewModel}">
-            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left" Margin="24">
                 <TextBlock Text="First-run setup: create the administrator account" FontWeight="Bold" Margin="0,0,0,8" />
                 <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
                            Text="There are no user accounts yet. This account can create the others. Passwords need at least 12 characters." />
@@ -48,7 +54,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type pages:SignInViewModel}">
-            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left" Margin="24">
                 <TextBlock Text="Sign in" FontWeight="Bold" Margin="0,0,0,8" />
                 <Label Content="_Username" Target="{Binding ElementName=SignUser}" />
                 <TextBox x:Name="SignUser" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
@@ -60,7 +66,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type pages:ChangePasswordViewModel}">
-            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left" Margin="24">
                 <TextBlock Text="{Binding Heading}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,8" />
                 <Label Content="C_urrent password" Target="{Binding ElementName=OldPw}" />
                 <PasswordBox x:Name="OldPw" b:PasswordBoxAssistant.BoundPassword="{Binding CurrentPassword}" />
@@ -79,7 +85,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type pages:LockViewModel}">
-            <StackPanel MaxWidth="360" HorizontalAlignment="Left">
+            <StackPanel MaxWidth="360" HorizontalAlignment="Left" Margin="24">
                 <TextBlock Text="{Binding LockedFor}" TextWrapping="Wrap" FontWeight="Bold" Margin="0,0,0,8" />
                 <Label Content="_Password" Target="{Binding ElementName=LockPw}" />
                 <PasswordBox x:Name="LockPw" b:PasswordBoxAssistant.BoundPassword="{Binding Password}" />
@@ -92,7 +98,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type pages:UsersViewModel}">
-            <DockPanel>
+            <DockPanel Margin="16">
                 <StackPanel DockPanel.Dock="Bottom">
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <Button Content="Back" Command="{Binding BackCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
@@ -132,105 +138,235 @@
     </Window.Resources>
 
     <DockPanel>
-        <!-- Header -->
-        <Border DockPanel.Dock="Top" Padding="20,12" Background="{StaticResource CardBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1">
+        <!-- Status strip: brand, then link, GPS, battery, mode, arming, recording, alerts; user and UTC on the right. -->
+        <Border DockPanel.Dock="Top" Height="28" Background="{DynamicResource Brush.Bg.Panel}"
+                BorderBrush="{DynamicResource Brush.Border.Hairline}" BorderThickness="0,0,0,1" Padding="10,0,6,0"
+                TextElement.FontSize="12">
+            <Border.Resources>
+                <Style x:Key="Strip.Item" TargetType="StackPanel">
+                    <Setter Property="Orientation" Value="Horizontal" />
+                    <Setter Property="Margin" Value="9,0" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                </Style>
+                <Style x:Key="Strip.Cell" TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Hairline}" />
+                    <Setter Property="BorderThickness" Value="1,0,0,0" />
+                </Style>
+                <Style x:Key="Strip.Value" TargetType="TextBlock" BasedOn="{StaticResource Num}">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+                    <Setter Property="Margin" Value="7,0,0,0" />
+                </Style>
+                <Style x:Key="Strip.Detail" TargetType="TextBlock" BasedOn="{StaticResource Num}">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+                    <Setter Property="Margin" Value="7,0,0,0" />
+                </Style>
+            </Border.Resources>
             <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE709;" FontSize="30" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock FontSize="20" FontWeight="Bold">
-                            <Run Text="Trigun " /><Run Text="AeroOS" Foreground="{StaticResource AccentBrush}" />
-                        </TextBlock>
-                        <TextBlock Style="{StaticResource Muted}" Text="UAV Ground Control Station" />
-                    </StackPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,11,0">
+                    <c:IconView Icon="{StaticResource Icon.Brand}" Width="18" Height="18" Foreground="{DynamicResource Brush.Accent}" />
+                    <TextBlock FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}">
+                        <Run Text="TRIGUN " /><Run Text="AEROOS" Foreground="{DynamicResource Brush.Accent}" />
+                    </TextBlock>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
-                            Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
-                    <Border Style="{StaticResource Pill}" ToolTip="{Binding Live.OverallText}">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="10" Height="10" Fill="{Binding Live.Overall, Converter={StaticResource ToneToBrush}}" Margin="0,0,8,0" />
-                            <TextBlock Text="GCS Online" FontWeight="SemiBold" Foreground="{Binding Live.Overall, Converter={StaticResource ToneToBrush}}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Pill}" DataContext="{Binding Live.Link}" ToolTip="{Binding Label}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE701;" Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding Value}" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Pill}" DataContext="{Binding Live.Gps}" ToolTip="{Binding Label}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE707;" Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding Value, StringFormat=GPS {0}}" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Pill}" DataContext="{Binding Live.Battery}" ToolTip="{Binding Label}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE83F;" Foreground="{Binding Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding Value}" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Pill}" ToolTip="{Binding WarningsText}" AutomationProperties.Name="Warnings">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xEA8F;" Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding WarningCount}" FontWeight="SemiBold" />
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Pill}" Background="{StaticResource AccentSoftBrush}" Margin="4,0,0,0"
-                            ToolTip="{Binding UserText}" AutomationProperties.Name="{Binding UserText}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE77B;" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" />
-                            <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" MaxWidth="160" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- Status bar -->
-        <Border DockPanel.Dock="Bottom" Padding="20,6" Background="{StaticResource CardBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}">
-                    <Run Text="{Binding EnvironmentName, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding RuntimeVersion, Mode=OneWay}" />
-                </TextBlock>
-                <StackPanel Orientation="Horizontal" Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
-                    <Ellipse Width="8" Height="8" Fill="{Binding Live.Link.Tone, Converter={StaticResource ToneToBrush}}" Margin="0,0,6,0" />
-                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Live.VehicleState}" Margin="0,0,20,0" />
-                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Live.Recording.Value, StringFormat=Recording: {0}}" Margin="0,0,20,0" />
-                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Live.StorageText, StringFormat=Storage: {0}}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- Side menu -->
-        <Border DockPanel.Dock="Left" Width="240" Padding="12,16"
-                Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
-            <DockPanel>
-                <Border DockPanel.Dock="Bottom" Style="{StaticResource Pill}" HorizontalAlignment="Center"
-                        Background="{Binding Live.Overall, Converter={StaticResource ToneToSoftBrush}}">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="10" Height="10" Fill="{Binding Live.Overall, Converter={StaticResource ToneToBrush}}" Margin="0,0,8,0" />
-                        <TextBlock Text="{Binding Live.OverallText}" FontWeight="SemiBold" />
+                <!-- Right-hand side: user and UTC clock. -->
+                <Border DockPanel.Dock="Right" Style="{StaticResource Strip.Cell}">
+                    <StackPanel Style="{StaticResource Strip.Item}">
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="UTC" />
+                        <TextBlock Style="{StaticResource Strip.Value}" Text="{Binding UtcText}" AutomationProperties.Name="UTC time" />
                     </StackPanel>
                 </Border>
-                <ListBox ItemsSource="{Binding Navigation}" SelectedItem="{Binding SelectedNavigation}"
-                         ItemContainerStyle="{StaticResource NavItem}" Background="Transparent" BorderThickness="0"
-                         AutomationProperties.Name="Main menu">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:NavItem}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Margin="0,0,12,0" />
-                                <TextBlock Text="{Binding Title}" FontSize="15" Foreground="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Border DockPanel.Dock="Right" Style="{StaticResource Strip.Cell}" ToolTip="{Binding UserText}"
+                        Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Style="{StaticResource Strip.Item}">
+                        <c:IconView Icon="{StaticResource Icon.User}" Width="13" Height="13" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                        <TextBlock Text="{Binding UserName}" Margin="7,0,0,0" MaxWidth="120" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   AutomationProperties.Name="{Binding UserText}" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"
+                            Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="{Binding Live.Link.Value}" AutomationProperties.Name="Link">
+                        <StackPanel Style="{StaticResource Strip.Item}" t:ToneAssist.Tone="{Binding Live.Link.Tone}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="LINK" Margin="0,0,7,0" />
+                            <Ellipse Style="{StaticResource Tone.Dot}" />
+                            <TextBlock Style="{StaticResource Strip.Value}" Text="{Binding Live.LinkStripText}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="{Binding Live.Gps.Value}" AutomationProperties.Name="GPS">
+                        <StackPanel Style="{StaticResource Strip.Item}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="GPS" />
+                            <TextBlock Style="{StaticResource Strip.Value}" Text="{Binding Live.GpsStripText}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="{Binding Live.BatteryText}" AutomationProperties.Name="Battery">
+                        <StackPanel Style="{StaticResource Strip.Item}" t:ToneAssist.Tone="{Binding Live.Battery.Tone}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="BATT" Margin="0,0,7,0" />
+                            <Ellipse Style="{StaticResource Tone.Dot}" />
+                            <TextBlock Style="{StaticResource Tone.Text}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" Margin="7,0,0,0"
+                                       Text="{Binding Live.BatteryPercentText}" />
+                            <TextBlock Style="{StaticResource Strip.Detail}" Text="{Binding Live.BatteryVoltsText}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="The flight mode is not reported by the test protocol.">
+                        <StackPanel Style="{StaticResource Strip.Item}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="MODE" />
+                            <TextBlock Style="{StaticResource Strip.Value}" Text="—" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="Arming state is not reported by the test protocol.">
+                        <StackPanel Style="{StaticResource Strip.Item}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="ARMED" />
+                            <TextBlock Style="{StaticResource Strip.Value}" Text="—" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="{Binding Live.Recording.Value}" AutomationProperties.Name="Recording">
+                        <StackPanel Style="{StaticResource Strip.Item}">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Brush.Status.Critical.Fill}" Margin="0,0,7,0"
+                                     Visibility="{Binding Live.IsRecording, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="REC" />
+                            <TextBlock Style="{StaticResource Strip.Value}" Text="{Binding Live.RecordingClock}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Strip.Cell}" ToolTip="{Binding WarningsText}" AutomationProperties.Name="Warnings">
+                        <StackPanel Style="{StaticResource Strip.Item}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="ALERTS" Margin="0,0,7,0" />
+                            <c:IconView Icon="{StaticResource Icon.Warning}" Width="13" Height="13" Foreground="{DynamicResource Brush.Status.Caution.Text}"
+                                        Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Margin="5,0,0,0" FontWeight="SemiBold" Text="{Binding WarningCount}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Num}">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasWarnings}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Caution.Text}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </DockPanel>
         </Border>
 
-        <ContentControl Content="{Binding CurrentPage}" Focusable="False" Margin="12,12,16,12" />
+        <!-- Navigation rail -->
+        <Border DockPanel.Dock="Left" Background="{DynamicResource Brush.Bg.Panel}" BorderBrush="{DynamicResource Brush.Border.Hairline}"
+                BorderThickness="0,0,1,0" Padding="0,6,0,0"
+                Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Width" Value="168" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRailCollapsed}" Value="True">
+                            <Setter Property="Width" Value="48" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Border.Resources>
+                <DataTemplate x:Key="RailEntry" DataType="{x:Type vm:NavItem}">
+                    <StackPanel Orientation="Horizontal">
+                        <c:IconView Icon="{Binding Icon, Converter={StaticResource IconByName}}" x:Name="Glyph" />
+                        <TextBlock Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding DataContext.IsRailCollapsed, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                            <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Icon}" Value="Geofence">
+                            <Setter TargetName="Glyph" Property="IsDashed" Value="True" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+                <Style x:Key="RailButton" TargetType="Button">
+                    <Setter Property="Height" Value="32" />
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+                    <Setter Property="FontSize" Value="13" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="HorizontalContentAlignment" Value="Left" />
+                    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="2,0,0,0" Padding="10,0,12,0">
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.Bg.Hover}" />
+                                    </Trigger>
+                                    <Trigger Property="Tag" Value="Selected">
+                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Brush.Bg.Hover}" />
+                                        <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+                                        <Setter Property="FontWeight" Value="Medium" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Border.Resources>
+            <DockPanel>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Brush.Border.Hairline}" BorderThickness="0,1,0,0" Padding="0,6,0,6">
+                    <StackPanel>
+                        <Button Command="{Binding OpenSettingsCommand}" AutomationProperties.Name="Settings" ToolTip="Settings">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource RailButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSettingsSelected}" Value="True">
+                                            <Setter Property="Tag" Value="Selected" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <c:IconView Icon="{StaticResource Icon.Settings}">
+                                    <c:IconView.Style>
+                                        <Style TargetType="c:IconView">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSettingsSelected}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </c:IconView.Style>
+                                </c:IconView>
+                                <TextBlock Text="Settings" Margin="10,0,0,0" VerticalAlignment="Center"
+                                           Visibility="{Binding IsRailCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource RailButton}" Command="{Binding ToggleRailCommand}"
+                                AutomationProperties.Name="Collapse or expand navigation" ToolTip="Collapse or expand the navigation">
+                            <StackPanel Orientation="Horizontal">
+                                <c:IconView>
+                                    <c:IconView.Style>
+                                        <Style TargetType="c:IconView">
+                                            <Setter Property="Icon" Value="{StaticResource Icon.ChevronLeft}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRailCollapsed}" Value="True">
+                                                    <Setter Property="Icon" Value="{StaticResource Icon.ChevronRight}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </c:IconView.Style>
+                                </c:IconView>
+                                <TextBlock Text="Collapse" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Tertiary}"
+                                           Visibility="{Binding IsRailCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <ListBox ItemsSource="{Binding MainNavigation}" SelectedItem="{Binding SelectedMainNavigation}"
+                         ItemContainerStyle="{StaticResource NavItem}" ItemTemplate="{StaticResource RailEntry}"
+                         AutomationProperties.Name="Main menu" ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+            </DockPanel>
+        </Border>
+
+        <ContentControl Content="{Binding CurrentPage}" Focusable="False" />
     </DockPanel>
 </Window>

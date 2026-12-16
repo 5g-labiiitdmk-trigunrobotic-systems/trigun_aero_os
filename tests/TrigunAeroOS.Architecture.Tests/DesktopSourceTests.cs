@@ -65,6 +65,35 @@ public sealed partial class DesktopSourceTests
         Assert.DoesNotContain(viewModels, t => CommandWordPattern().IsMatch(t));
     }
 
+    [Fact]
+    public void Dark_and_light_palettes_define_the_same_brushes()
+    {
+        // ThemeManager swaps one palette for the other at run time (ADR-0014). A brush that only
+        // one palette defines would vanish, or keep the old colour, when the theme changes.
+        var themes = Path.Combine(DesktopDirectory, "Themes");
+        var dark = PaletteKeys(Path.Combine(themes, "Palette.Dark.xaml"));
+        var light = PaletteKeys(Path.Combine(themes, "Palette.Light.xaml"));
+
+        Assert.NotEmpty(dark);
+        Assert.Equal(dark.Order(StringComparer.Ordinal), light.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Palette_brushes_are_read_as_dynamic_resources()
+    {
+        // A StaticResource lookup is resolved once, so that element would keep the first theme's
+        // colour after the owner switches between dark and light.
+        var offenders = SourceFiles("*.xaml")
+            .SelectMany(f => StaticBrushPattern().Matches(File.ReadAllText(f)).Select(m => Path.GetFileName(f) + ": " + m.Value))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
+
+    private static List<string> PaletteKeys(string path) =>
+        KeyPattern().Matches(File.ReadAllText(path)).Select(m => m.Groups[1].Value).ToList();
+
     private static IEnumerable<string> SourceFiles(string pattern) =>
         Directory.EnumerateFiles(DesktopDirectory, pattern, SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
@@ -86,6 +115,9 @@ public sealed partial class DesktopSourceTests
 
     [GeneratedRegex(@"\{StaticResource\s+([^}\s]+)\s*\}")]
     private static partial Regex UsePattern();
+
+    [GeneratedRegex(@"\{StaticResource\s+Brush\.[^}]*\}")]
+    private static partial Regex StaticBrushPattern();
 
     /// <summary>Buttons in the mockup's quick actions and mission bar.</summary>
     [GeneratedRegex("<Button[^>]*ControlsNotice[^>]*>")]

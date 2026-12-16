@@ -50,6 +50,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IGeometryService, NtsGeometryService>();
         services.AddSingleton<IManagedFileStore, ManagedFileStore>();
         services.AddSingleton<IStorageHealthProbe, StorageHealthProbe>();
+        services.AddSingleton<IUserPreferenceStore, UserPreferenceStore>();
         services.AddSingleton<IVideoProvider, TestPatternVideoProvider>();
 
         return services;
