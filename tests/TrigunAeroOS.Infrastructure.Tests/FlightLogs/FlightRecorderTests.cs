@@ -129,7 +129,16 @@ public sealed class FlightRecorderTests
     {
         // 50 Hz telemetry: small batches with fsync on every commit must keep up, even on a slow CI
         // disk, so any loss here would come from the retries, which is what this test checks.
-        await using var rig = await FlightRig.CreateAsync(s => s.Recording.BatchSize = 10, new SimulatorOptions { TickInterval = TimeSpan.FromMilliseconds(20) });
+        // The stop flush gets a generous time limit: on a heavily loaded CI disk the backlog can
+        // take longer than the default 10 s to write, and records lost to that limit are counted
+        // as dropped too, which is not what this test is about (seen on Windows CI, 2026-12-16).
+        await using var rig = await FlightRig.CreateAsync(
+            s =>
+            {
+                s.Recording.BatchSize = 10;
+                s.Recording.StopFlushTimeoutSeconds = 120;
+            },
+            new SimulatorOptions { TickInterval = TimeSpan.FromMilliseconds(20) });
         rig.Faults.BeforeAppend = n => n is 2 or 3 ? throw new PersistenceException(PersistenceErrorKind.Busy, "busy") : Task.CompletedTask;
 
         var id = await rig.RecordAsync(60);
