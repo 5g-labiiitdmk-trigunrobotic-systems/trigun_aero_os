@@ -60,9 +60,8 @@ public sealed class DemoRecordingTests : IDisposable
         // Set-up: a vehicle and a mission.
         var fleet = await OpenAsync<FleetViewModel>(shell, Section.Fleet);
         fleet.Name = "Quad 1";
-        fleet.MaxAltitude = "120";
-        fleet.MaxSpeed = "15";
         await fleet.CreateCommand.ExecuteAsync(null);
+        Assert.Single(fleet.Vehicles);
         await recorder.HoldAsync(TimeSpan.FromSeconds(2.5), "Fleet · add the vehicle and its documented limits");
 
         var planner = await OpenAsync<MissionPlannerViewModel>(shell, Section.MissionPlanner);
@@ -83,6 +82,7 @@ public sealed class DemoRecordingTests : IDisposable
         planner.SelectedVehicle = planner.Vehicles.FirstOrDefault();
         await planner.SaveCommand.ExecuteAsync(null);
         await planner.ValidateCommand.ExecuteAsync(null);
+        Assert.NotNull(planner.SelectedVehicle);
         await recorder.HoldAsync(TimeSpan.FromSeconds(2.5), "Mission Planner · save and check against the vehicle's limits");
 
         // Connecting a real drone: the sources (shown, not connected: there is no drone on CI).
@@ -96,7 +96,9 @@ public sealed class DemoRecordingTests : IDisposable
         operations.SelectedSource = FlightOperationsViewModel.ControllableSimulator;
         await recorder.HoldAsync(TimeSpan.FromSeconds(2), "Simulator · controllable vehicle");
         await operations.ConnectCommand.ExecuteAsync(null);
+        operations.SelectedVehicle ??= operations.Vehicles.FirstOrDefault();
         await operations.StartRecordingCommand.ExecuteAsync(null);
+        Assert.Equal("Recording started.", operations.Message);
         await recorder.HoldAsync(TimeSpan.FromSeconds(2), "Connect and start recording");
 
         var control = await OpenAsync<MissionControlViewModel>(shell, Section.MissionControl);
@@ -109,11 +111,11 @@ public sealed class DemoRecordingTests : IDisposable
 
         // Gamepad-style stick input (the same path an Xbox controller uses).
         simulator.SetSticks(new StickInput(Forward: 1, Right: 0, Up: 0.4, YawRight: 0));
-        await recorder.HoldAsync(TimeSpan.FromSeconds(6), "Gamepad · right stick forward, left stick up");
+        await recorder.HoldAsync(TimeSpan.FromSeconds(9), "Gamepad · right stick forward, left stick up");
         simulator.SetSticks(new StickInput(Forward: 0.8, Right: 0, Up: 0, YawRight: 0.8));
-        await recorder.HoldAsync(TimeSpan.FromSeconds(5), "Gamepad · turning right");
+        await recorder.HoldAsync(TimeSpan.FromSeconds(6), "Gamepad · turning right");
         simulator.SetSticks(new StickInput(Forward: 1, Right: 0.3, Up: 0, YawRight: 0));
-        await recorder.HoldAsync(TimeSpan.FromSeconds(4), "Gamepad · forward");
+        await recorder.HoldAsync(TimeSpan.FromSeconds(7), "Gamepad · forward");
         simulator.SetSticks(StickInput.Centred);
         await control.RunSimulatorControlCommand.ExecuteAsync(control.AbortAction);
         await recorder.HoldAsync(TimeSpan.FromSeconds(3), "ABORT · stops at once and holds (never cuts motors)");
