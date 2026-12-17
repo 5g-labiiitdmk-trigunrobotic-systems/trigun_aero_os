@@ -159,6 +159,16 @@ public sealed partial class LiveStatusViewModel(DesktopServices services) : Obse
 
     public string HeadingText => Display.Number(HeadingDegrees, "°");
 
+    /// <summary>
+    /// Clears the flight path drawn on the map (owner's request of 2026-12-17). Only the picture
+    /// on screen: recorded flights are not touched. The trail starts again from the next position.
+    /// </summary>
+    public void ClearTrack()
+    {
+        _history.ClearPositions();
+        Track = [];
+    }
+
     /// <summary>Called by the shell's timer. Cheap: reads in-memory state only.</summary>
     public void Refresh()
     {

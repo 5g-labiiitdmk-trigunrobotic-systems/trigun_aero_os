@@ -98,6 +98,22 @@ public sealed class PresentationTests
     }
 
     [Fact]
+    public void Clearing_the_path_keeps_the_altitudes_and_starts_a_new_trail()
+    {
+        var history = new TelemetryHistory();
+        var t = DateTimeOffset.UnixEpoch;
+        history.Add(new HistoryPoint(t, 1, 1, 10));
+        history.Add(new HistoryPoint(t, 2, 2, 20));
+
+        history.ClearPositions();
+
+        Assert.Empty(history.Track);
+        Assert.Equal([10.0, 20.0], history.Altitudes);
+        history.Add(new HistoryPoint(t, 3, 3, 30));
+        Assert.Equal([(3.0, 3.0)], history.Track);
+    }
+
+    [Fact]
     public void Link_states_map_to_tones()
     {
         Assert.Equal(Tone.Good, LiveSummary.Link(ConnectionState.Connected).Tone);

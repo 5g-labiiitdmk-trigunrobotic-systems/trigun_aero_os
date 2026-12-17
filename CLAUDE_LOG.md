@@ -817,3 +817,19 @@ v.vfr_hud_encode(5.0, 4.5, 90, 40, 150.0, 0.5).pack(v)
 - Earlier open items are unchanged (signing certificate, Inno Setup licence, ADR-0016 permissions, S-1/S-3).
 
 **Release 0.10.0 (owner: "Merge and release", 2026-12-17):** version raised to 0.10.0 in `Directory.Build.props` so the app reports the released version, and `docs/release/RELEASE_NOTES_0.10.0.md` added (the release workflow requires notes for the version).
+
+## Entry 14: "Clear path" button on Mission Control, and a demo-video workflow
+
+**Task:** The owner asked how to delete the previous path on the Mission Control map, then asked for the button I offered ("have you added the refresh button for path cleaing", 2026-12-17). Earlier the same day he asked for a demo video of 0.10.0.
+
+**Approach and changes:**
+
+| File | Change | Why |
+|---|---|---|
+| `Desktop/Presentation/TelemetryHistory.cs` | `ClearPositions()` forgets drawn positions but keeps altitudes | Clearing the trail should not also empty the altitude chart |
+| `Desktop/ViewModels/LiveStatusViewModel.cs` | `ClearTrack()` | One place that owns the live picture |
+| `Desktop/ViewModels/Pages/MissionControlViewModel.cs`, `Views/PageTemplates.xaml` | "Clear path" toolbar button (refresh icon) with a tooltip and a confirmation message | Owner's request; it says plainly that recorded flights are not affected |
+| `tests/…/PresentationTests.cs`, `UiAutomationTests.cs` | Clearing keeps altitudes and a new trail starts; the button empties the map's trail in the real window | Behaviour check |
+| `.github/workflows/demo-video.yml`, `tests/…/DemoRecordingTests.cs` | A workflow that drives the real app on Windows (plan a mission, show the drone sources, fly the controllable simulator, show the recorded flight), saves captioned frames, and encodes an MP4 on Linux | Produces the owner's demo video. The test does nothing unless `TRIGUN_DEMO_DIR` is set, so normal CI is unchanged |
+
+**Decision:** the trail is an in-memory picture only. Clearing it never touches the flight recorder or the database.

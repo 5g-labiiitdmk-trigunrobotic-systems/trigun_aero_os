@@ -72,6 +72,13 @@
                                 <TextBlock Text="Follow vehicle" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
+                        <Button Command="{Binding ClearTrailCommand}" AutomationProperties.Name="Clear path" Margin="6,0,0,0"
+                                ToolTip="Clear the flight path drawn on the map. Recorded flights are not affected.">
+                            <StackPanel>
+                                <c:IconView Icon="{StaticResource Icon.Refresh}" />
+                                <TextBlock Text="Clear path" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Button>
                         <Button Command="{x:Static c:MapView.CentreOnHomeCommand}" CommandTarget="{Binding ElementName=Map}" Margin="6,0,0,0"
                                 AutomationProperties.Name="Centre on home">
                             <StackPanel>
