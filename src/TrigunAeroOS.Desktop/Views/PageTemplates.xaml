@@ -102,7 +102,7 @@
             <Grid>
                 <!-- Large area: the map, or the video when swapped. -->
                 <c:MapView Basemap="{Binding Basemap}" x:Name="Map" Scene="{Binding Scene}" FollowVehicle="{Binding FollowVehicle}"
-                           FitMargin="60,60,340,130" ScaleBarBottom="102" AutomationProperties.Name="Mission map" />
+                           FitMargin="60,60,340,130" ScaleBarBottom="102" CreditRight="326" AutomationProperties.Name="Mission map" />
                 <Border Background="{DynamicResource Brush.Bg.App}"
                         Visibility="{Binding IsVideoSwapped, Converter={StaticResource BoolToVisibility}}">
                     <Grid>

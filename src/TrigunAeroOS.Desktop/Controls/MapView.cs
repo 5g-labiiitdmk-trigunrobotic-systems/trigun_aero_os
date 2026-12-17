@@ -37,6 +37,10 @@ public sealed class MapView : FrameworkElement
     public static readonly DependencyProperty FollowVehicleProperty = DependencyProperty.Register(
         nameof(FollowVehicle), typeof(bool), typeof(MapView), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Space kept clear at the right for the map credit (a panel such as Mission Control's right column covers the map there).</summary>
+    public static readonly DependencyProperty CreditRightProperty = DependencyProperty.Register(
+        nameof(CreditRight), typeof(double), typeof(MapView), new FrameworkPropertyMetadata(10.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     /// <summary>The shared map background (plain or street).</summary>
     public static readonly DependencyProperty BasemapProperty = DependencyProperty.Register(
         nameof(Basemap), typeof(MapBasemap), typeof(MapView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnBasemapChanged));
@@ -101,6 +105,12 @@ public sealed class MapView : FrameworkElement
     {
         get => (bool)GetValue(FollowVehicleProperty);
         set => SetValue(FollowVehicleProperty, value);
+    }
+
+    public double CreditRight
+    {
+        get => (double)GetValue(CreditRightProperty);
+        set => SetValue(CreditRightProperty, value);
     }
 
     public MapBasemap? Basemap
@@ -485,7 +495,7 @@ public sealed class MapView : FrameworkElement
             text.MaxTextWidth = Math.Max(1, ActualWidth - 24);
             text.MaxLineCount = 1;
             text.Trimming = TextTrimming.CharacterEllipsis;
-            var box = new Rect(ActualWidth - text.Width - 18, bottom - 3, text.Width + 10, text.Height + 4);
+            var box = new Rect(ActualWidth - CreditRight - text.Width - 8, bottom - 3, text.Width + 10, text.Height + 4);
             dc.PushOpacity(0.85);
             dc.DrawRoundedRectangle(b.Panel, null, box, 2, 2);
             dc.Pop();
@@ -494,7 +504,7 @@ public sealed class MapView : FrameworkElement
         }
         else if (Basemap is { IsAvailable: false })
         {
-            DrawNote(dc, b, "Street map turned off in settings", new Point(ActualWidth - 10, bottom), centred: false, right: true);
+            DrawNote(dc, b, "Street map turned off in settings", new Point(ActualWidth - CreditRight, bottom), centred: false, right: true);
         }
     }
 
