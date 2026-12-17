@@ -101,7 +101,15 @@ public sealed class FlightRecorderTests
     [Fact]
     public async Task Disk_full_stops_recording_keeps_what_was_written_and_marks_the_session()
     {
-        await using var rig = await FlightRig.CreateAsync(s => s.Recording.BatchSize = 10);
+        // Batches end early when the flush interval passes. On a busy CI runner the simulator can
+        // produce fewer than 10 samples in the default 1 s, so the three batches that succeed
+        // were not always full (24 instead of 30, seen on Windows CI 2026-12-17). A long flush
+        // interval makes every batch exactly BatchSize, which is what the counts below rely on.
+        await using var rig = await FlightRig.CreateAsync(s =>
+        {
+            s.Recording.BatchSize = 10;
+            s.Recording.FlushIntervalMilliseconds = 60_000;
+        });
         rig.Faults.BeforeAppend = n => n > 3 ? throw new PersistenceException(PersistenceErrorKind.StorageFull, "full") : Task.CompletedTask;
 
         await rig.Telemetry.ConnectAsync(new TransportProfile(TransportKind.Simulator), Ct);

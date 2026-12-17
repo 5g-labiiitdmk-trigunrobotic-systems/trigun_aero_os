@@ -22,4 +22,7 @@ public static class UserPreferenceKeys
 
     /// <summary>"Expanded" or "Collapsed".</summary>
     public const string NavigationRail = "NavigationRail";
+
+    /// <summary>"Street" or "Plain" (ADR-0018).</summary>
+    public const string MapLayer = "MapLayer";
 }

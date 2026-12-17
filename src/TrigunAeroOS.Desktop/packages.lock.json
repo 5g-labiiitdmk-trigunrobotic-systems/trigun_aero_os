@@ -414,8 +414,8 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Options": "[10.0.15, )",
-          "TrigunAeroOS.Contracts": "[0.10.0, )",
-          "TrigunAeroOS.Domain": "[0.10.0, )"
+          "TrigunAeroOS.Contracts": "[0.11.0, )",
+          "TrigunAeroOS.Domain": "[0.11.0, )"
         }
       },
       "trigunaeroos.contracts": {
@@ -439,8 +439,8 @@
           "Serilog.Formatting.Compact": "[3.1.0, )",
           "Serilog.Sinks.File": "[8.0.0, )",
           "System.IO.Ports": "[10.0.15, )",
-          "TrigunAeroOS.Application": "[0.10.0, )",
-          "TrigunAeroOS.Domain": "[0.10.0, )"
+          "TrigunAeroOS.Application": "[0.11.0, )",
+          "TrigunAeroOS.Domain": "[0.11.0, )"
         }
       },
       "Konscious.Security.Cryptography.Argon2": {

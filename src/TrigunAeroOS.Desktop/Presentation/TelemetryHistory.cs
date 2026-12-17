@@ -26,6 +26,20 @@ public sealed class TelemetryHistory(int capacity = 2_400)
 
     public void Clear() => _points.Clear();
 
+    /// <summary>
+    /// Forgets the positions drawn so far (the map trail) but keeps the altitudes, so the
+    /// altitude chart is not emptied with it. New positions start a new trail.
+    /// </summary>
+    public void ClearPositions()
+    {
+        var kept = _points.Select(p => p with { Latitude = null, Longitude = null }).ToList();
+        _points.Clear();
+        foreach (var point in kept)
+        {
+            _points.Enqueue(point);
+        }
+    }
+
     public IReadOnlyList<HistoryPoint> Points => [.. _points];
 
     /// <summary>Positions with both coordinates, oldest first.</summary>

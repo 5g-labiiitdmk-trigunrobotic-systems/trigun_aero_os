@@ -18,6 +18,14 @@ MAVLink messages read: HEARTBEAT, SYS_STATUS (battery voltage and remaining), AT
 
 No source can send anything to a vehicle: the serial and UDP links only read, and an architecture test checks that they never write. The flight-control buttons and the gamepad act on the built-in controllable simulator only.
 
+## Map backgrounds
+
+| Layer | Source | Status | Notes |
+|---|---|---|---|
+| Plain | Built in | Supported | Needs no internet. |
+| Street | OpenStreetMap tiles (XYZ, any https tile server by setting) | Supported (ADR-0018) | Cached on disk; areas viewed before work offline. Bulk download of areas is not offered on OpenStreetMap's server. |
+| Satellite, terrain | none | **Not supported** | Needs a provider account and key. |
+
 ## Mission files
 
 | Format | Import | Export |

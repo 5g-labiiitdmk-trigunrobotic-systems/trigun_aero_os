@@ -153,6 +153,15 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
     [RelayCommand]
     private void SwapVideo() => IsVideoSwapped = !IsVideoSwapped;
 
+    /// <summary>Clears the flight path drawn on the map. Recorded flights are not affected.</summary>
+    [RelayCommand]
+    private void ClearTrail()
+    {
+        Live.ClearTrack();
+        Refresh();
+        Message = "Flight path cleared from the map. Recorded flights are not affected.";
+    }
+
     /// <summary>The "No vehicle connected" card's button: telemetry links are opened on Flight Operations.</summary>
     [RelayCommand]
     private Task OpenConnectionAsync() => Shell.NavigateAsync(Section.FlightOperations);

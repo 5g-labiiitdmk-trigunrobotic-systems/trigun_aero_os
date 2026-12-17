@@ -32,6 +32,9 @@ public sealed class AppSettings
     /// <summary>Map import limits.</summary>
     public GisSettings Gis { get; set; } = new();
 
+    /// <summary>Street-map tiles (ADR-0018).</summary>
+    public MapTileSettings MapTiles { get; set; } = new();
+
     public RecordingSettings Recording { get; set; } = new();
 
     public VideoSettings Video { get; set; } = new();
@@ -48,4 +51,39 @@ public sealed class SimulatorSettings
     public bool Enabled { get; set; }
 
     public string Profile { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Street-map tiles (ADR-0018). The defaults use OpenStreetMap's public tile server, whose usage
+/// policy (https://operations.osmfoundation.org/policies/tiles/) this follows: a clear
+/// User-Agent, at most two downloads at a time, cached tiles reused while fresh, no bulk
+/// download, and the credit shown on the map. Point <see cref="UrlTemplate"/> at another provider
+/// (for example a paid one that allows downloading an area for offline use) to change source.
+/// </summary>
+public sealed class MapTileSettings
+{
+    /// <summary>Show the Street layer. Turn off to keep the app from contacting any tile server.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Tile address with {z}, {x} and {y}. Must be https.</summary>
+    public string UrlTemplate { get; set; } = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+    public string Attribution { get; set; } = "© OpenStreetMap contributors";
+
+    public string AttributionUrl { get; set; } = "https://www.openstreetmap.org/copyright";
+
+    /// <summary>Highest zoom the server offers (19 for OpenStreetMap).</summary>
+    public int MaxZoom { get; set; } = 19;
+
+    /// <summary>Downloads at the same time. OpenStreetMap allows at most 2.</summary>
+    public int MaxConcurrentDownloads { get; set; } = 2;
+
+    /// <summary>How long a tile counts as fresh when the server says nothing (the server's own cache headers win).</summary>
+    public int DefaultCacheDays { get; set; } = 7;
+
+    /// <summary>Largest size of the tile cache on disk; the least recently saved tiles go first.</summary>
+    public int MaxCacheMegabytes { get; set; } = 500;
+
+    /// <summary>Optional contact (an e-mail or web address) added to the User-Agent, as tile servers ask.</summary>
+    public string Contact { get; set; } = string.Empty;
 }

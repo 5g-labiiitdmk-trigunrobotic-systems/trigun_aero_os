@@ -21,6 +21,9 @@ public abstract partial class PageViewModel(ShellViewModel shell, ILogger logger
     /// <summary>The application services, reached through the shell.</summary>
     protected DesktopServices Services => Shell.Services;
 
+    /// <summary>The map background, shared by every map (ADR-0018).</summary>
+    public MapBasemap Basemap => Shell.Basemap;
+
     protected static CancellationToken None => CancellationToken.None;
 
     [ObservableProperty]

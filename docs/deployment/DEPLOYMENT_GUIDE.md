@@ -51,6 +51,8 @@ The data folder holds `Data\` (database), `Flights\` (recordings, `Exports\`), `
 
 Settings are in `C:\Program Files\Trigun AeroOS\appsettings.json`. Editing it needs administrator rights, and an upgrade replaces it, so keep a note of any change. The app checks the file at start and names any setting that is wrong. Details are in [ADR-0004](../DECISIONS/0004-configuration-and-secrets.md) and ADR-0006; there is no secret in this file.
 
+**Street map and network use (ADR-0018).** With `MapTiles:Enabled` true (the default), the app downloads OpenStreetMap tiles over https from `tile.openstreetmap.org` for areas the user views, and caches them in `%ProgramData%\TrigunAeroOS\Maps\TileCache` (500 MB limit, `MapTiles:MaxCacheMegabytes`). Allow outbound https to that host, or set `MapTiles:Enabled` to false to keep the app from contacting any map server. `MapTiles:UrlTemplate`, `Attribution` and `AttributionUrl` switch to another tile provider. Do not script bulk downloads from OpenStreetMap's server: its usage policy forbids it.
+
 ## Upgrade
 
 Close the app on every user session, then run the newer setup file (wizard or silent, as above). It replaces the program in place and keeps the data folder. On the first start after an upgrade that changes the database, the app takes a backup first (`Backups\trigun-aeroos-<time>-pre-migration-v<N>.db`) and then updates the database.

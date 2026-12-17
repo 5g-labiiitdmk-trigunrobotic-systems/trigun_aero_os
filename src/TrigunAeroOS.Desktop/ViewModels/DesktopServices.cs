@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TrigunAeroOS.Application.Abstractions.Files;
+using TrigunAeroOS.Application.Abstractions.Maps;
 using TrigunAeroOS.Application.Abstractions.Telemetry;
 using TrigunAeroOS.Application.Audit;
 using TrigunAeroOS.Application.Diagnostics;
@@ -43,6 +44,7 @@ public sealed record DesktopServices(
     DiagnosticsService Diagnostics,
     IStorageHealthProbe Storage,
     IUserPreferenceStore Preferences,
+    IMapTileProvider MapTiles,
     IOptions<AppSettings> Settings,
     TimeProvider Time,
     ILoggerFactory LoggerFactory);

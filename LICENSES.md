@@ -4,6 +4,10 @@ Every dependency must be reviewed before it is added (blueprint section 18): lic
 
 The product's own license is not decided yet (see ADR-0006). Until it is, treat the code as proprietary, all rights reserved, and add only permissively licensed dependencies (MIT, Apache-2.0, BSD).
 
+## Map data
+
+The Street map shows OpenStreetMap tiles, downloaded at run time (not shipped with the app). OpenStreetMap data is © OpenStreetMap contributors, available under the Open Database Licence; the map must show "© OpenStreetMap contributors" with a link to https://www.openstreetmap.org/copyright, which every map does (ADR-0018). Use of the public tile server follows the OSMF tile usage policy.
+
 ## Runtime dependencies
 
 | Package | Version | License | Used by | Notes |

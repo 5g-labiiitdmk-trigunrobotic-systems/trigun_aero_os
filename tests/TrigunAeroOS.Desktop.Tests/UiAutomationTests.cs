@@ -215,6 +215,12 @@ public sealed class UiAutomationTests(ITestOutputHelper output) : IDisposable
             }
 
             Assert.StartsWith("Simulator ·", control.ControlStatusText, StringComparison.Ordinal);
+
+            // "Clear path" empties the trail on the map; the flight keeps drawing a new one.
+            Assert.NotEmpty(shell.Live.Track);
+            control.ClearTrailCommand.Execute(null);
+            Assert.Empty(shell.Live.Track);
+            Assert.Empty(control.Scene.Track);
             await WpfThread.Settle();
             await CaptureAsync(window, "20-flight-controls-simulator");
             await control.RunSimulatorControlCommand.ExecuteAsync(control.AbortAction);

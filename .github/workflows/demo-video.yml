@@ -1,0 +1,86 @@
+name: Demo video
+
+# Records a demo of the real application (Windows) and encodes it as an MP4 (Linux).
+# Runs by hand, or when the demo recording test changes on the working branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'tests/TrigunAeroOS.Desktop.Tests/DemoRecordingTests.cs'
+      - '.github/workflows/demo-video.yml'
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  CI: 'true'
+
+jobs:
+  record:
+    name: Record the demo (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore (locked) and build
+        run: ./scripts/build.ps1 -Configuration Release -Locked
+      - name: Record
+        env:
+          TRIGUN_DEMO_DIR: ${{ github.workspace }}/demo-frames
+        run: dotnet test tests/TrigunAeroOS.Desktop.Tests --configuration Release --no-build --filter "FullyQualifiedName~DemoRecordingTests" --logger "console;verbosity=normal"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-frames
+          path: demo-frames/
+          if-no-files-found: error
+          retention-days: 3
+
+  encode:
+    name: Encode the MP4 (Linux)
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-frames
+          path: frames
+      - name: Encode
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 - <<'PY'
+          lines = [l.split() for l in open('frames/frames.txt') if l.strip()]
+          end = int(lines[-1][1]); frames = lines[:-1]
+          with open('concat.txt', 'w') as f:
+              for i, (name, ms) in enumerate(frames):
+                  nxt = int(frames[i + 1][1]) if i + 1 < len(frames) else end
+                  f.write(f"file 'frames/{name}'\nduration {max(nxt - int(ms), 1) / 1000:.3f}\n")
+              f.write(f"file 'frames/{frames[-1][0]}'\n")
+          PY
+          ffmpeg -hide_banner -loglevel warning -f concat -safe 0 -i concat.txt \
+            -vf "fps=25,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" \
+            -c:v libx264 -preset slow -crf 26 -movflags +faststart TrigunAeroOS-0.10.0-demo.mp4
+          ls -l TrigunAeroOS-0.10.0-demo.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 TrigunAeroOS-0.10.0-demo.mp4
+      - name: Print the video into the log
+        # Some reviewers can read job logs but not download artifacts.
+        run: |
+          echo "=== VIDEO BEGIN TrigunAeroOS-0.10.0-demo.mp4"
+          base64 -w 76 TrigunAeroOS-0.10.0-demo.mp4
+          echo "=== VIDEO END TrigunAeroOS-0.10.0-demo.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: TrigunAeroOS-0.10.0-demo.mp4
+          retention-days: 14

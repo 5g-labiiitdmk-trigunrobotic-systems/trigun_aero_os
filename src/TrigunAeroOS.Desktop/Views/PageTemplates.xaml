@@ -72,6 +72,13 @@
                                 <TextBlock Text="Follow vehicle" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
+                        <Button Command="{Binding ClearTrailCommand}" AutomationProperties.Name="Clear path" Margin="6,0,0,0"
+                                ToolTip="Clear the flight path drawn on the map. Recorded flights are not affected.">
+                            <StackPanel>
+                                <c:IconView Icon="{StaticResource Icon.Refresh}" />
+                                <TextBlock Text="Clear path" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Button>
                         <Button Command="{x:Static c:MapView.CentreOnHomeCommand}" CommandTarget="{Binding ElementName=Map}" Margin="6,0,0,0"
                                 AutomationProperties.Name="Centre on home">
                             <StackPanel>
@@ -94,8 +101,8 @@
 
             <Grid>
                 <!-- Large area: the map, or the video when swapped. -->
-                <c:MapView x:Name="Map" Scene="{Binding Scene}" FollowVehicle="{Binding FollowVehicle}"
-                           FitMargin="60,60,340,130" ScaleBarBottom="102" AutomationProperties.Name="Mission map" />
+                <c:MapView Basemap="{Binding Basemap}" x:Name="Map" Scene="{Binding Scene}" FollowVehicle="{Binding FollowVehicle}"
+                           FitMargin="60,60,340,130" ScaleBarBottom="102" CreditRight="326" AutomationProperties.Name="Mission map" />
                 <Border Background="{DynamicResource Brush.Bg.App}"
                         Visibility="{Binding IsVideoSwapped, Converter={StaticResource BoolToVisibility}}">
                     <Grid>
@@ -107,14 +114,16 @@
                 <!-- Top-left: map layer choice and the mission chip, side by side -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,316,0"
                             Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
-                    <!-- Map layer choice: only the plain ground exists until an offline tile source is approved. -->
+                    <!-- Map layer choice: plain ground or the OpenStreetMap street map (ADR-0018); satellite needs a provider key. -->
                     <Border Style="{StaticResource Segments}" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Plain" IsChecked="True" />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Plain" IsChecked="{Binding Basemap.IsPlain, Mode=OneWay}"
+                                         Command="{Binding Basemap.ShowPlainCommand}" ToolTip="Plain ground with a grid. Needs no internet." />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Street" IsChecked="{Binding Basemap.IsStreet, Mode=OneWay}"
+                                         Command="{Binding Basemap.ShowStreetCommand}" IsEnabled="{Binding Basemap.IsAvailable}"
+                                         ToolTip="{Binding Basemap.StreetHint}" ToolTipService.ShowOnDisabled="True" />
                             <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Satellite" IsEnabled="False"
-                                         ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
-                            <RadioButton Style="{StaticResource Segment}" GroupName="McLayer" Content="Terrain" IsEnabled="False"
-                                         ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
+                                         ToolTip="Satellite imagery needs an account and key with an imagery provider. Not set up yet." ToolTipService.ShowOnDisabled="True" />
                         </StackPanel>
                     </Border>
 
@@ -342,7 +351,7 @@
                             </Border>
                             <Grid MinHeight="40" Background="{DynamicResource Brush.Bg.Raised}">
                                 <!-- Video here, or the map when swapped. -->
-                                <c:MapView Scene="{Binding Scene}" FitMargin="16" ScaleBarBottom="6"
+                                <c:MapView Basemap="{Binding Basemap}" Scene="{Binding Scene}" FitMargin="16" ScaleBarBottom="6"
                                            Visibility="{Binding IsVideoSwapped, Converter={StaticResource BoolToVisibility}}" />
                                 <Grid Visibility="{Binding IsVideoSwapped, Converter={StaticResource InverseBoolToVisibility}}">
                                     <Image Source="{Binding Live.VideoImage}" Stretch="Uniform" />
@@ -475,18 +484,20 @@
 
                 <!-- Map with the altitude profile underneath -->
                 <Grid>
-                    <c:MapView x:Name="PlannerMap" Scene="{Binding Scene}" FitMargin="60,60,60,150" ScaleBarBottom="112" AutomationProperties.Name="Mission map" />
+                    <c:MapView Basemap="{Binding Basemap}" x:Name="PlannerMap" Scene="{Binding Scene}" FitMargin="60,60,60,150" ScaleBarBottom="112" AutomationProperties.Name="Mission map" />
                     <Border Style="{StaticResource Overlay}" Margin="10,10,290,0" Height="28" Padding="10,0" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource Text.Small}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    Text="Edit waypoints in the table · the map shows the route and geofences" />
                     </Border>
                     <Border Style="{StaticResource Segments}" Margin="0,10,10,0" HorizontalAlignment="Right" VerticalAlignment="Top">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" GroupName="PlannerLayer" Content="Plain" IsChecked="True" />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="PlannerLayer" Content="Plain" IsChecked="{Binding Basemap.IsPlain, Mode=OneWay}"
+                                         Command="{Binding Basemap.ShowPlainCommand}" ToolTip="Plain ground with a grid. Needs no internet." />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="PlannerLayer" Content="Street" IsChecked="{Binding Basemap.IsStreet, Mode=OneWay}"
+                                         Command="{Binding Basemap.ShowStreetCommand}" IsEnabled="{Binding Basemap.IsAvailable}"
+                                         ToolTip="{Binding Basemap.StreetHint}" ToolTipService.ShowOnDisabled="True" />
                             <RadioButton Style="{StaticResource Segment}" GroupName="PlannerLayer" Content="Satellite" IsEnabled="False"
-                                         ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
-                            <RadioButton Style="{StaticResource Segment}" GroupName="PlannerLayer" Content="Terrain" IsEnabled="False"
-                                         ToolTip="Map imagery needs an approved offline tile source (ADR-0006)." />
+                                         ToolTip="Satellite imagery needs an account and key with an imagery provider. Not set up yet." ToolTipService.ShowOnDisabled="True" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Panel}" VerticalAlignment="Bottom" Margin="10,0,10,10" Height="98">
@@ -1222,7 +1233,7 @@
                             <Border Style="{StaticResource Panel.Header}">
                                 <TextBlock Style="{StaticResource Panel.Title}" Text="TRACK" />
                             </Border>
-                            <c:MapView Scene="{Binding Scene}" FitMargin="16" ScaleBarBottom="6" AutomationProperties.Name="Flight track" />
+                            <c:MapView Basemap="{Binding Basemap}" Scene="{Binding Scene}" FitMargin="16" ScaleBarBottom="6" AutomationProperties.Name="Flight track" />
                         </DockPanel>
                     </Border>
                     <TextBlock Grid.Row="2" Style="{StaticResource Text.PageMessage}" Text="{Binding Message}" />
@@ -1252,7 +1263,7 @@
                     <ColumnDefinition Width="400" />
                 </Grid.ColumnDefinitions>
                 <Grid>
-                    <c:MapView Scene="{Binding Scene}" FitMargin="60" ScaleBarBottom="40" AutomationProperties.Name="Geofence map" />
+                    <c:MapView Basemap="{Binding Basemap}" Scene="{Binding Scene}" FitMargin="60" ScaleBarBottom="40" AutomationProperties.Name="Geofence map" />
                     <Border Style="{StaticResource Overlay}" Margin="10,0,0,10" VerticalAlignment="Bottom" Height="24" Padding="10,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Line X1="0" Y1="0" X2="16" Y2="0" StrokeThickness="1.5" Stroke="{DynamicResource Brush.Text.Primary}" StrokeDashArray="3 1.5 1 1.5" VerticalAlignment="Center" />

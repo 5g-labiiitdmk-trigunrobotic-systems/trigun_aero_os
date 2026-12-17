@@ -54,6 +54,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _logger = logger;
         _automatic = (services.Settings.Value.Security ?? new SecuritySettings()).SignInMode == SignInMode.Automatic;
         Live = new LiveStatusViewModel(services);
+        Basemap = new MapBasemap(services.MapTiles, services.Preferences);
 
         var info = applicationInfoProvider.GetApplicationInfo();
         Title = info.ProductName;
@@ -78,6 +79,9 @@ public sealed partial class ShellViewModel : ObservableObject
     public string RuntimeVersion { get; }
 
     public LiveStatusViewModel Live { get; }
+
+    /// <summary>The background of every map: plain or the street map (ADR-0018).</summary>
+    public MapBasemap Basemap { get; }
 
     public IReadOnlyList<NavItem> Navigation { get; } =
     [
