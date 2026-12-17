@@ -87,7 +87,7 @@ function Assert-Installed([string] $expectedVersion) {
     $entry = Get-ItemProperty $UninstallKey
     Assert-True ($entry.DisplayVersion -eq $expectedVersion) "uninstall entry shows version $expectedVersion (was $($entry.DisplayVersion))"
     $entries = @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' |
-        Where-Object { (Get-ItemProperty $_.PSPath -Name DisplayName -ErrorAction SilentlyContinue).DisplayName -eq 'Trigun AeroOS' })
+        Where-Object { $_.GetValue('DisplayName') -eq 'Trigun AeroOS' })
     Assert-True ($entries.Count -eq 1) "exactly one 'Trigun AeroOS' in Installed apps (found $($entries.Count))"
     $productVersion = (Get-Item $AppExe).VersionInfo.ProductVersion
     Assert-True ($productVersion.StartsWith($expectedVersion)) "TrigunAeroOS.exe reports version $expectedVersion (was $productVersion)"
@@ -233,6 +233,10 @@ try {
     Remove-NetFirewallRule -DisplayName $firewallRule -ErrorAction SilentlyContinue
     Get-Process -Name 'TrigunAeroOS' -ErrorAction SilentlyContinue | Stop-Process -Force
     if (Test-Path $HiddenDotnetDir) { Rename-Item $HiddenDotnetDir $DotnetDir }
+    # Keep the app's own logs with the setup logs, for the CI artifact.
+    if (Test-Path (Join-Path $DataRoot 'Logs')) {
+        Copy-Item (Join-Path $DataRoot 'Logs') (Join-Path $LogDirectory 'app-logs') -Recurse -Force -ErrorAction SilentlyContinue
+    }
     $results | Format-Table -AutoSize | Out-String | Write-Host
 }
 
