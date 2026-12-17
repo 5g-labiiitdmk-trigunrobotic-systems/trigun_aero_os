@@ -44,7 +44,7 @@ The installer puts `Licenses\THIRD-PARTY-NOTICES.txt` (source: `installer/THIRD-
 
 | Tool | Version | License | Notes |
 |---|---|---|---|
-| Inno Setup | 6.7.1 (CI, via Chocolatey) | Inno Setup License (free, including commercial use) | Builds the installer. Its setup engine runs inside `setup.exe`, which may be distributed freely; Inno Setup's own copyright notices in it must stay as they are. Chosen over WiX v5+ (Open Source Maintenance Fee for revenue-earning users) and MSIX (will not install unsigned). |
+| Inno Setup | 6.7.1 (CI, via Chocolatey) | Inno Setup License | Builds the installer. Its setup engine runs inside `setup.exe`, which may be distributed; Inno Setup's own copyright notices in it must stay as they are. The author asks commercial users (for-profit organisations with yearly revenue above USD 5,000) to buy a commercial licence, while saying it is not strictly required ([jrsoftware.org/isorder.php](https://jrsoftware.org/isorder.php)); the compiler prints "Non-commercial use only" without one. **Owner decision** (ADR-0016). Chosen over WiX v5+ (Open Source Maintenance Fee for revenue-earning users) and MSIX (will not install unsigned). |
 
 ## Test-only dependencies (not redistributed)
 

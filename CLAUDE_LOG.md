@@ -717,7 +717,7 @@ The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,
 
 **Approach:**
 - Make the release need nothing on the PC: a self-contained `win-x64` publish, so "starts without developer tools" is true by construction and is then proven by a test that removes .NET from the test machine.
-- Build the installer with Inno Setup. MSIX will not install unsigned, and there is no certificate yet. WiX v5 and later ask revenue-earning users for a fee. Inno Setup is free and produces one `setup.exe` that also installs silently.
+- Build the installer with Inno Setup. MSIX will not install unsigned, and there is no certificate yet. WiX v5 and later ask revenue-earning users for a fee. Inno Setup produces one `setup.exe` that also installs silently. Its author also asks commercial users to buy a licence, though not strictly required; the first CI run showed "Non-commercial use only", so this is now an owner decision in ADR-0016.
 - Test the installer on a second, clean Windows runner that never built the code, so leftovers from the build cannot hide a missing file.
 - Make releases come only from the full pipeline: the release workflow calls the same CI workflow (every test, then the installer test) and publishes only if all of it passes.
 - Keep signing honest: a signing step that runs when a certificate is supplied as repository secrets, and otherwise a clearly unsigned build with a published SHA-256 checksum.
@@ -748,5 +748,9 @@ The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,
 
 ### Open items
 
-- Owner: confirm ADR-0016 (Inno Setup, permissions), and provide a code-signing certificate for signed releases (S-4).
+- Owner: confirm ADR-0016 (Inno Setup and whether to buy its commercial licence, permissions), and provide a code-signing certificate for signed releases (S-4).
 - Flight-command code stays on hold until the owner approves the safety specification.
+
+**Fixes after the first Windows CI runs:**
+- `ApplicationInfoProviderTests` expected the version to start with a hard-coded `0.7.0`. It now compares with the assembly's own version, so a version bump never breaks it.
+- The installer script was corrupted by a faulty scripted edit (every character repeated the comment block), so Inno Setup refused it. It was rewritten whole.

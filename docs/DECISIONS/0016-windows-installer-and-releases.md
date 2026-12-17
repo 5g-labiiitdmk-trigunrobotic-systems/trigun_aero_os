@@ -18,7 +18,7 @@ Facts that shape the decision:
 ## Decision
 
 1. **Self-contained release build (Proposed).** The app and the AdminTool are published for `win-x64` with the .NET 10 runtime included, so the PC needs no .NET install. Debug symbols and `appsettings.Development.json` are left out of the installer.
-2. **Inno Setup 6 installer (Proposed).** `installer/TrigunAeroOS.iss`, built by `scripts/package.ps1`. Inno Setup is free for commercial use, needs no fee, builds one `setup.exe`, supports silent install for administrators (`/VERYSILENT`), and runs installed or unsigned. It deviates from the blueprint's "MSIX or WiX" suggestion for the reasons in Context. Switching to WiX or MSIX later only replaces the packaging step.
+2. **Inno Setup 6 installer (Proposed).** `installer/TrigunAeroOS.iss`, built by `scripts/package.ps1`. Inno Setup builds one `setup.exe`, supports silent install for administrators (`/VERYSILENT`), and runs installed or unsigned. It deviates from the blueprint's "MSIX or WiX" suggestion for the reasons in Context. **Licence:** the author asks commercial users (for-profit organisations with yearly revenue above USD 5,000) to buy a commercial licence, while saying it is not strictly required ([jrsoftware.org/isorder.php](https://jrsoftware.org/isorder.php)). Whether Trigun Robotic Systems buys one is an owner decision. Switching to WiX or MSIX later only replaces the packaging step.
 3. **What the installer does:**
    - installs to `C:\Program Files\Trigun AeroOS` (needs administrator rights) with a Start menu shortcut, and an optional desktop shortcut;
    - creates `%ProgramData%\TrigunAeroOS` and sets explicit permissions on it (resolves **S-2**): inheritance from ProgramData removed; SYSTEM and Administrators full control; local Users modify, because the folder is shared by every user (ADR-0007);
@@ -40,6 +40,6 @@ Facts that shape the decision:
 
 ## Owner decisions needed
 
-1. Confirm Inno Setup instead of MSIX or WiX.
+1. Confirm Inno Setup instead of MSIX or WiX, and decide whether to buy its commercial licence.
 2. Buy or choose a code-signing certificate or signing service, then add the two repository secrets. Until then, releases are unsigned.
 3. Confirm the data folder permissions (every local user may change the shared data).
