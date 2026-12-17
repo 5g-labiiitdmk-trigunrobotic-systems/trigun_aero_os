@@ -754,3 +754,64 @@ The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,
 **Fixes after the first Windows CI runs:**
 - `ApplicationInfoProviderTests` expected the version to start with a hard-coded `0.7.0`. It now compares with the assembly's own version, so a version bump never breaks it.
 - The installer script was corrupted by a faulty scripted edit (every character repeated the comment block), so Inno Setup refused it. It was rewritten whole.
+
+## Entry 13: Read-only MAVLink link to real drones, and flight controls for the simulator
+
+**Task:** The owner asked how to connect an actual drone, then "then do the next step" (2026-12-17): a receive-only MAVLink 2 link over a USB/serial telemetry radio and UDP for ArduPilot and PX4, plus a fix for Mission Control saying "No vehicle" while connected with an empty mission list. He then asked to "use those buttons to control the simulator drone through controller" and chose "Buttons plus a gamepad": the strip's buttons and an Xbox-compatible gamepad fly the built-in simulator; real drones stay read-only until the safety specification is approved.
+
+**Approach:**
+- Reuse the existing receive-only pipeline: a MAVLink decoder and two new transports plug into `TelemetryConnectionManager` exactly like the simulator and replay, so validation, staleness, recording and the live picture work unchanged.
+- Keep real links provably receive-only: no write or send anywhere, checked by architecture tests on the compiled IL rather than by naming conventions.
+- Give the buttons something real to act on without touching real vehicles: a controllable simulated vehicle inside the app, and a control service that refuses unless that simulator is the live link.
+- Avoid a new dependency for the gamepad: Windows' own XInput, read only.
+- Build every MAVLink test vector with pymavlink (script below) so the tests check against the reference implementation, not against my reading of the spec.
+
+**Changes:**
+
+| File | Change | Why |
+|---|---|---|
+| `Infrastructure/Telemetry/Mavlink/MavlinkDecoder.cs` | New `mavlink/2` decoder: v1/v2 framing, CRC with CRC_EXTRA, HEARTBEAT, SYS_STATUS, ATTITUDE, GLOBAL_POSITION_INT, VFR_HUD; locks onto the first autopilot | ArduPilot and PX4 both speak MAVLink; these five messages give position, altitude, attitude, speed and battery |
+| `Infrastructure/Telemetry/Transports/SerialPortTransport.cs`, `UdpListenTransport.cs` | New, read-only | Telemetry radios and USB cables are serial ports; SITL, companion computers and network radios use UDP |
+| `Infrastructure/Telemetry/TelemetryChannelFactory.cs`, `Application/Abstractions/Telemetry/ITelemetryTransport.cs` | Serial and UDP profiles, port/baud validation, `ITelemetrySourceCatalog` for the port list | Refuse bad settings before anything opens; screens list ports without touching hardware |
+| `Application/Settings/*`, `config/appsettings.json` | Serial/Udp allowed; `UdpBindAddress`; `Controllable` scenario | Configurable, validated |
+| `Infrastructure/Simulation/SimulatedVehicle.cs`, `Transports/ControllableSimulatorTransport.cs`, `Application/Abstractions/Simulation/ISimulatedVehicle.cs` | New controllable simulated multicopter | Something for the buttons to fly that cannot be a real vehicle |
+| `Application/Simulation/SimulatorControlService.cs` | New: permission check, only with the controllable simulator, audit event per command | Same rules a real command path would need, applied to the simulator |
+| `Application/Abstractions/Input/IGamepad.cs`, `Application/Simulation/GamepadSimulatorControl.cs`, `Infrastructure/Input/XInputGamepad.cs` | New gamepad mapping (testable on any OS) and XInput reader | Owner chose gamepad control; mapping logic lives in Application so it is tested on Linux |
+| `Application/Telemetry/TelemetryConnectionManager.cs` | `CurrentProfile`, `CurrentSourceId` | The screens need to know what is connected (for the vehicle name and whether controls apply) |
+| `Desktop/ViewModels/Pages/FlightOperationsViewModel.cs`, `Views/PageTemplates.xaml` | New sources (controllable simulator, serial with port/baud/refresh, UDP with port), hints, last error shown; recording source `Live` for MAVLink | Owner can connect a drone from the screen |
+| `Desktop/ViewModels/Pages/MissionControlViewModel.cs`, `Views/PageTemplates.xaml`, `Themes/Theme.xaml` | Strip buttons call the simulator command, enabled only when it applies; header shows mode, height and gamepad; vehicle name falls back to the connected source; "No missions yet" hint | Owner's choice; his bug report |
+| `Desktop/ViewModels/ShellViewModel.cs`, `Views/ShellWindow.xaml.cs`, `DesktopServices.cs` | 20 Hz gamepad poll, only while the controllable simulator is connected, with a re-entrancy guard | Smooth stick control without work when it cannot apply |
+| `tests/…/MavlinkDecoderTests.cs`, `LiveLinkAndSimulatorControlTests.cs` | New (14 + 19 tests) | Decoder against pymavlink frames; UDP end to end; bad settings; a whole simulated flight with audit; viewers refused; gamepad press/hold/combination/unplug; XInput mapping |
+| `tests/…/LayeringTests.cs`, `DesktopSourceTests.cs` | New: simulator controls hold no transport, port or socket; serial/UDP links never call write/send (IL scan, with a check that the scan sees their reads). Replaced "buttons stay disabled" with "buttons fly the simulator only" | Turns the guardrail into something CI enforces |
+| `tests/…/AppSettingsValidatorTests.cs`, `UiAutomationTests.cs` | Serial/UDP now valid, TCP still refused; UI test opens the serial option, flies the simulator with the strip and captures screenshots 19 and 20 | Updated behaviour; proof on the real window |
+| `Directory.Packages.props`, Infrastructure csproj, lock files, `LICENSES.md`, `installer/THIRD-PARTY-NOTICES.txt` | `System.IO.Ports` 10.0.15 (MIT, .NET Foundation) | Serial ports; attribution |
+| `docs/DECISIONS/0017-…`, `docs/COMPATIBILITY.md`, `docs/USER_GUIDE.md`, `README.md` | New ADR (Proposed); what connects; how to connect a drone and fly the simulator | Record and explain |
+
+**Decisions and their reasons:**
+- **No stream requests or GCS heartbeat.** They are transmissions, and the owner's instruction was read-only. ArduPilot users set stream rates once; the guide says how. Sending them is listed as an owner decision.
+- **Sequence checks off for MAVLink.** Several components share a link with independent counters; per-system checks would report false gaps.
+- **Abort holds, never cuts motors**, following the safety specification's recommendation, even in the simulator, so operators rehearse the behaviour a real command would have.
+- **XInput, not a gamepad package.** No new dependency or licence; the cost is that some non-Xbox USB pads are not seen (written in the guide).
+- **Unknown MAVLink message skipping.** A frame with an unknown id is skipped whole only when the next byte is a frame start or the end of the data; otherwise one byte at a time. A fake start byte inside a payload otherwise swallowed the next real frame (found by the corrupted-stream test).
+
+**Test vectors** come from this pymavlink 2.4 script (run with `MAVLINK20=1`):
+
+```python
+from pymavlink.dialects.v20 import common as m2
+from pymavlink.dialects.v10 import common as m1
+import io
+def mk(mod, sysid, compid): return mod.MAVLink(io.BytesIO(), srcSystem=sysid, srcComponent=compid)
+v = mk(m2, 1, 1)
+v.heartbeat_encode(2, 3, 0x81, 4, 3).pack(v)                       # quad, ArduPilot, armed
+v.sys_status_encode(0, 0, 0, 500, 15800, -1, 0, 0, 0, 0, 0, 0, 76).pack(v)
+v.attitude_encode(1000, 0.1, -0.2, 1.5, 0, 0, 0).pack(v)
+v.global_position_int_encode(1000, 123456789, -456789012, 150000, 50000, 300, -400, 10, 9000).pack(v)
+v.vfr_hud_encode(5.0, 4.5, 90, 40, 150.0, 0.5).pack(v)
+# plus a GCS heartbeat (sysid 255), a second vehicle (sysid 2) and MAVLink 1 frames from m1
+```
+
+### Open items
+
+- Owner: confirm ADR-0017 and its provisional defaults; decide whether the app may send stream-rate requests and a GCS heartbeat; decide whether UDP should listen only on this PC by default.
+- Not yet tested against real hardware; the first flight with a real radio is the owner's test. Commands to real vehicles still wait for the safety specification.
+- Earlier open items are unchanged (signing certificate, Inno Setup licence, ADR-0016 permissions, S-1/S-3).
