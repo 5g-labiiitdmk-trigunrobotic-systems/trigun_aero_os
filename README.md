@@ -2,7 +2,9 @@
 
 Trigun AeroOS is an independently designed, offline-first Windows Ground Control Station (GCS) for authorised UAV operators and engineering teams. It is built in C# on .NET 10 with a WPF desktop shell, as a modular monolith.
 
-> **Status: Phase 8 (security and performance).** The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1; the domain model, local SQLite storage, backup/restore, crash recovery and logging from Phase 2; local accounts, roles, permissions and an audit trail from Phase 3; from Phase 4 a receive-only telemetry pipeline fed by a built-in simulator and replay files, vehicle profiles with documented limits, mission validation and import/export, and GeoJSON map import; and from Phase 5 a crash-safe flight recorder, flight history, checksummed CSV and native exports, replay that cannot command anything, geofence checks in mission validation, a test-pattern video prototype, and a diagnostics snapshot; and from Phase 6 the screens, laid out from the owner's Mission Control mockup, opening as the local administrator with no sign-in screen; and from Phase 7 a test report, a defect list and a release candidate (see [docs/testing](docs/testing/TEST_REPORT.md)); and from Phase 8 a security assessment, a performance report and a remediation record (see [docs/security](docs/security/SECURITY_ASSESSMENT.md)). No real vehicle or protocol is supported yet (see [COMPATIBILITY.md](docs/COMPATIBILITY.md)). The flight-control buttons are shown but disabled until the [flight-command safety specification](docs/safety/FLIGHT_COMMAND_SAFETY_SPEC.md) for MAVLink autopilots is approved.
+> **Status: Phase 9 (deployment and release), version 0.9.0.** Install it from the repository's **Releases** page: see the [user guide](docs/USER_GUIDE.md), the [deployment guide](docs/deployment/DEPLOYMENT_GUIDE.md) and the [support diagnostics guide](docs/support/SUPPORT_DIAGNOSTICS_GUIDE.md).
+>
+> The repository holds the skeleton, configuration handling, quality gates and CI from Phase 1; the domain model, local SQLite storage, backup/restore, crash recovery and logging from Phase 2; local accounts, roles, permissions and an audit trail from Phase 3; from Phase 4 a receive-only telemetry pipeline fed by a built-in simulator and replay files, vehicle profiles with documented limits, mission validation and import/export, and GeoJSON map import; and from Phase 5 a crash-safe flight recorder, flight history, checksummed CSV and native exports, replay that cannot command anything, geofence checks in mission validation, a test-pattern video prototype, and a diagnostics snapshot; and from Phase 6 the screens, laid out from the owner's Mission Control mockup, opening as the local administrator with no sign-in screen; and from Phase 7 a test report, a defect list and a release candidate (see [docs/testing](docs/testing/TEST_REPORT.md)); and from Phase 8 a security assessment, a performance report and a remediation record (see [docs/security](docs/security/SECURITY_ASSESSMENT.md)); and from Phase 9 a self-contained Windows installer, installer tests on a clean machine, and a release workflow ([ADR-0016](docs/DECISIONS/0016-windows-installer-and-releases.md)). No real vehicle or protocol is supported yet (see [COMPATIBILITY.md](docs/COMPATIBILITY.md)). The flight-control buttons are shown but disabled until the [flight-command safety specification](docs/safety/FLIGHT_COMMAND_SAFETY_SPEC.md) for MAVLink autopilots is approved.
 >
 > Why each change was made is recorded in [`CLAUDE_LOG.md`](CLAUDE_LOG.md).
 
@@ -28,7 +30,10 @@ The solution also builds on Linux and macOS, and the non-UI tests run there; onl
 ./scripts/format.ps1                 # apply formatting; -Verify to check only
 Copy-Item .env.example .env          # optional, development values only
 ./scripts/run.ps1                    # start the shell in Development mode (Windows)
+./scripts/package.ps1                # build the installer (Windows, needs Inno Setup 6)
 ```
+
+To publish a release, add `docs/release/RELEASE_NOTES_<version>.md`, then push a tag such as `v0.9.0` (or `v0.9.0-rc.1` for a pre-release), or run the **Release** workflow by hand. It runs every test and the installer test before anything is published.
 
 The equivalent `dotnet` commands are `dotnet build TrigunAeroOS.sln`, `dotnet test TrigunAeroOS.sln` and `dotnet format TrigunAeroOS.sln --verify-no-changes`.
 
@@ -50,7 +55,8 @@ tests/
                                      password hashing, and end-to-end sign-in and permission flows
 config/      appsettings.json and appsettings.Development.json
 docs/        architecture, decision records, reviews
-scripts/     build, test, format, run and environment checks
+installer/   Inno Setup script and third-party notices for the installer
+scripts/     build, test, format, run, package, installer test and environment checks
 ```
 
 More projects (Integration, Security, Desktop UI and Performance tests) are added when the phase that needs them starts, rather than created empty.

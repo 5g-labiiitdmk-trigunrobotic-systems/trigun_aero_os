@@ -16,7 +16,8 @@ public sealed class ApplicationInfoProviderTests
         Assert.Equal("Trigun AeroOS", info.ProductName);
         var expected = typeof(AssemblyApplicationInfoProvider).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
         Assert.Equal(expected, info.Version);
-        Assert.StartsWith("0.7.0", info.Version, StringComparison.Ordinal);
+        // The shown version starts with the numeric <Version> from Directory.Build.props (no hard-coded release number).
+        Assert.StartsWith(typeof(AssemblyApplicationInfoProvider).Assembly.GetName().Version!.ToString(3), info.Version, StringComparison.Ordinal);
         Assert.Equal("Development", info.EnvironmentName);
         Assert.Contains(".NET", info.RuntimeVersion, StringComparison.Ordinal);
     }

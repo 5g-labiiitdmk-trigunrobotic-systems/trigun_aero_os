@@ -9,6 +9,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>TrigunAeroOS.AdminTool</RootNamespace>
     <AssemblyName>TrigunAeroOS.AdminTool</AssemblyName>
+    <!-- Phase 9: releases are self-contained for 64-bit Windows, so the PC needs no .NET install (ADR-0016). -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>

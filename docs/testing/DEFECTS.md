@@ -25,7 +25,7 @@ None of these is a bug in what was built. They are limits from open owner decisi
 | K-3 | The app opens as the local administrator for anyone at the PC. | Owner's choice for now ("no password"). | ADR-0012; revisit before field use |
 | K-4 | The map has no basemap or imagery. | No tile source or licence chosen. | ADR-0012 |
 | K-5 | Video is a test pattern only, and video recording is refused. | Real cameras and codecs are an owner decision. | ADR-0006 item 7, ADR-0011 |
-| K-6 | No installer, no code signing, and data-folder permissions are not set yet. The single-copy lock relies on all Windows users being able to write `%ProgramData%\TrigunAeroOS\Data`, which the installer must set. | Phase 9. | Phase 9 |
+| K-6 | No installer, no code signing, and data-folder permissions are not set yet. The single-copy lock relies on all Windows users being able to write `%ProgramData%\TrigunAeroOS\Data`, which the installer must set. | Phase 9. | **Phase 9:** installer and data-folder permissions done (ADR-0016); signing waits for a certificate (S-4) |
 | K-7 | Nobody has yet looked at the screens on a real monitor, or tested them with a screen reader, high contrast or 150–200 % display scaling. The UI automation test drives the real window, but it cannot judge how it looks. | Needs a person on Windows. | Owner or tester |
 | K-8 | The Windows administrator check used by the admin tool is only exercised on real Windows; tests use a stand-in. | Elevation can't be simulated on CI. | Manual check, Phase 9 |
 | K-9 | Mission import and export through the file dialogs are not automated; the readers and writers behind them are. | Windows file dialogs can't be driven headlessly. | Manual check |

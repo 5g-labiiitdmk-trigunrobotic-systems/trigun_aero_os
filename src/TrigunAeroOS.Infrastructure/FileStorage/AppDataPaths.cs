@@ -72,7 +72,7 @@ public sealed class AppDataPaths
         return new AppDataPaths(root, settings.DatabasePath);
     }
 
-    /// <summary>Creates the folders if they do not exist. ACLs are applied by the installer (Phase 9).</summary>
+    /// <summary>Creates the folders if they do not exist. Permissions are set by the installer (ADR-0016).</summary>
     public void EnsureCreated()
     {
         foreach (var dir in new[] { Root, Data, Logs, Backups, Flights, FlightExports, Maps, Media })

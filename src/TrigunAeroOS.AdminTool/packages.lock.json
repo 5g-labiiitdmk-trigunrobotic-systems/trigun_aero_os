@@ -305,8 +305,8 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Options": "[10.0.15, )",
-          "TrigunAeroOS.Contracts": "[0.1.0, )",
-          "TrigunAeroOS.Domain": "[0.1.0, )"
+          "TrigunAeroOS.Contracts": "[0.9.0, )",
+          "TrigunAeroOS.Domain": "[0.9.0, )"
         }
       },
       "trigunaeroos.contracts": {
@@ -329,8 +329,8 @@
           "Serilog": "[4.4.2, )",
           "Serilog.Formatting.Compact": "[3.1.0, )",
           "Serilog.Sinks.File": "[8.0.0, )",
-          "TrigunAeroOS.Application": "[0.1.0, )",
-          "TrigunAeroOS.Domain": "[0.1.0, )"
+          "TrigunAeroOS.Application": "[0.9.0, )",
+          "TrigunAeroOS.Domain": "[0.9.0, )"
         }
       },
       "Konscious.Security.Cryptography.Argon2": {
@@ -455,6 +455,18 @@
         "dependencies": {
           "Serilog": "4.4.2"
         }
+      }
+    },
+    "net10.0/win-x64": {
+      "SQLitePCLRaw.lib.e_sqlite3": {
+        "type": "Transitive",
+        "resolved": "2.1.13",
+        "contentHash": "D2UAuiGxFYBqeRXjjjGgvJ5UQifzn6wefmSqeKU7XcNGKLbJRP6X7kcPZ6opOBJGdCIlgbSxTvDpBbLvsN594A=="
+      },
+      "System.Diagnostics.EventLog": {
+        "type": "Transitive",
+        "resolved": "10.0.15",
+        "contentHash": "d1ynyO/BvCyi8SI1m6/xASazxrZm20V/mTDJay4qmL947RsA5MEiMk1JWvafw6JX005VVBAHvjWQP1dRRBvYKw=="
       }
     }
   }

@@ -32,6 +32,20 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | IBM Plex Sans (Regular, Medium, SemiBold) | 3.006 | SIL Open Font License 1.1 | Desktop | Interface text in the owner's design of 2026-12-15. Embedded as WPF resources from `src/TrigunAeroOS.Desktop/Fonts`, with the licence text in `Fonts/OFL.txt`. The OFL allows bundling with any software; the font may not be sold on its own and a modified copy may not use the reserved name "Plex". |
 | IBM Plex Mono (Regular, Medium, SemiBold) | 2.3 | SIL Open Font License 1.1 | Desktop | Telemetry numbers (tabular figures). Same terms and licence file. |
 
+## Redistributed by the installer (Phase 9)
+
+| Component | Version | License | Notes |
+|---|---|---|---|
+| .NET runtime and Windows Desktop runtime | 10.0 (from the SDK in `global.json`) | MIT | Bundled because releases are self-contained (ADR-0016). |
+
+The installer puts `Licenses\THIRD-PARTY-NOTICES.txt` (source: `installer/THIRD-PARTY-NOTICES.txt`) beside the program, with the copyright lines and full licence texts for every redistributed package, and `Licenses\IBM-Plex-OFL.txt` for the fonts. Update that file whenever a runtime dependency is added.
+
+## Build tools (not redistributed as code)
+
+| Tool | Version | License | Notes |
+|---|---|---|---|
+| Inno Setup | 6.7.1 (CI, via Chocolatey) | Inno Setup License | Builds the installer. Its setup engine runs inside `setup.exe`, which may be distributed; Inno Setup's own copyright notices in it must stay as they are. The author asks commercial users (for-profit organisations with yearly revenue above USD 5,000) to buy a commercial licence, while saying it is not strictly required ([jrsoftware.org/isorder.php](https://jrsoftware.org/isorder.php)); the compiler prints "Non-commercial use only" without one. **Owner decision** (ADR-0016). Chosen over WiX v5+ (Open Source Maintenance Fee for revenue-earning users) and MSIX (will not install unsigned). |
+
 ## Test-only dependencies (not redistributed)
 
 | Package | Version | License |
@@ -51,4 +65,3 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | FFmpeg | 5 | LGPL or GPL depending on build flags; codec patents. Legal review required before shipping. |
 | FlaUI | 6 | MIT. |
 | BenchmarkDotNet | 8 | MIT. |
-| Installer tooling (MSIX or WiX) | 9 | WiX is MS-RL; check obligations. |

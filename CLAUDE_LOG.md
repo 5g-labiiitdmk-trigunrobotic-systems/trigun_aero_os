@@ -710,3 +710,47 @@ The CI window is about 1,084 × 750 logical pixels, smaller than the design's 1,
 **First Windows CI run:** the Phase 7 soak test failed with "Managed memory grew by 109,614 KB". The cause was the new performance tests, not a leak. xUnit runs test classes in parallel, and the soak test measures memory for the whole process, so it also counted the 400,000-record seed and the 21 MB GeoJSON import running beside it. The same failure reproduced on Linux. The soak, performance and full-disk tests now share a collection that runs alone (`RunAlone`), which also keeps the timings free of interference. CI also prints the performance output in a separate step, because xUnit shows a test's output only when it fails.
 
 **Second Windows CI run:** `Database_busy_is_retried_without_losing_data` reported 12 dropped records after a 14 s run. Those records were not lost to the busy retries. On that heavily loaded runner, writing the backlog after Stop took longer than the default 10 s flush limit, and records left when the limit expires are also counted as dropped. That is correct product behaviour, but not what this test checks, so the test now allows 120 s for the stop flush. No product code changed.
+
+## Entry 12: Phase 9 (deployment and release)
+
+**Task:** Phase 9 of the blueprint: build the release configuration, sign the installer, test clean install, upgrade, rollback and offline operation, and write the user and administrator documentation. Deliverables: signed installer, release notes, deployment guide, support diagnostics guide. The owner also asked for a release he can download and install on a Windows laptop (2026-12-17).
+
+**Approach:**
+- Make the release need nothing on the PC: a self-contained `win-x64` publish, so "starts without developer tools" is true by construction and is then proven by a test that removes .NET from the test machine.
+- Build the installer with Inno Setup. MSIX will not install unsigned, and there is no certificate yet. WiX v5 and later ask revenue-earning users for a fee. Inno Setup produces one `setup.exe` that also installs silently. Its author also asks commercial users to buy a licence, though not strictly required; the first CI run showed "Non-commercial use only", so this is now an owner decision in ADR-0016.
+- Test the installer on a second, clean Windows runner that never built the code, so leftovers from the build cannot hide a missing file.
+- Make releases come only from the full pipeline: the release workflow calls the same CI workflow (every test, then the installer test) and publishes only if all of it passes.
+- Keep signing honest: a signing step that runs when a certificate is supplied as repository secrets, and otherwise a clearly unsigned build with a published SHA-256 checksum.
+
+**Changes:**
+
+| File | Change | Why |
+|---|---|---|
+| `Directory.Build.props` | Version 0.9.0; `InformationalVersion` can carry a label such as `-rc.1` | Phase 9 version; the release workflow labels pre-releases |
+| `src/TrigunAeroOS.Desktop/*.csproj`, `src/TrigunAeroOS.AdminTool/*.csproj`, lock files | `RuntimeIdentifiers` `win-x64`; lock files regenerated | Self-contained publish with locked restores. The lock files also pick up the new project version |
+| `installer/TrigunAeroOS.iss` | New Inno Setup script | Program Files install, Start menu shortcut, shared data folder with explicit permissions, data kept on uninstall, fixed AppId for in-place upgrades, optional signing |
+| `installer/THIRD-PARTY-NOTICES.txt` | New | The installer now redistributes the .NET runtime and every package; their copyright lines and licence texts go with them (BSD-3 and Apache-2.0 require it) |
+| `scripts/package.ps1` | New | Publishes, optionally signs, builds the installer and `SHA256SUMS.txt` |
+| `scripts/test-install.ps1` | New | Installer acceptance test: clean install, start, upgrade with data kept, start with the app's network blocked, rollback, uninstall with data kept, reinstall; checks files, shortcut, uninstall entry, version, data-folder permissions and logs |
+| `.github/workflows/ci.yml` | Builds the installer instead of the ZIP; new "Installer test (Windows)" job; callable by the release workflow; concurrency group includes the workflow name | Phase 9 acceptance runs on every push; a release run must not cancel normal CI |
+| `.github/workflows/release.yml` | New | Tag `v*` or manual run → full CI → GitHub release with the installer and checksum; labelled versions are pre-releases |
+| `.gitattributes` | `.iss` and installer text files use CRLF | Windows-native files for the installer |
+| `docs/DECISIONS/0016-…` | New ADR (Proposed) | Records the installer, permissions, signing and release choices and the owner decisions they need |
+| `docs/USER_GUIDE.md`, `docs/deployment/DEPLOYMENT_GUIDE.md`, `docs/support/SUPPORT_DIAGNOSTICS_GUIDE.md`, `docs/release/RELEASE_NOTES_0.9.0.md` | New | Phase 9 deliverables |
+| `docs/security/SECURITY_ASSESSMENT.md`, `docs/testing/DEFECTS.md`, `LICENSES.md`, `README.md`, `AppDataPaths.cs` comment | Updated | S-2 fixed; S-4 waits for a certificate; K-6 mostly done; new redistributed and build-tool licences; how to install and release |
+
+**Decisions and their reasons:**
+- **Data folder permissions (S-2).** Inheritance from ProgramData is removed. SYSTEM and Administrators get full control and local Users get modify. ProgramData's default lets only the creator of a file change it, which breaks the shared folder that ADR-0007 requires and the single-copy lock (K-6). Explicit permissions also stop a later change to ProgramData from changing this folder. Every local user being able to change the data is the consequence of ADR-0007 plus S-1, and is written into the guides.
+- **Rollback** is "install the older setup". It works while the database schema is unchanged. When a schema changed, the older app refuses the newer database by design, and the deployment guide gives the steps to restore the automatic pre-migration backup.
+- **Upgrade test on the first release.** No earlier installer exists, so CI builds a second installer from the same code labelled `-alpha.0` as a stand-in. That proves in-place upgrade, data retention and a single uninstall entry. Real cross-version upgrades are tested from the next release on.
+- **Offline.** The test blocks the app's inbound and outbound network in Windows Firewall and starts it. Blocking the whole runner would cut CI off from GitHub.
+- **Pinned Inno Setup 6.7.1** through Chocolatey, used only if the runner does not already have Inno Setup 6.
+
+### Open items
+
+- Owner: confirm ADR-0016 (Inno Setup and whether to buy its commercial licence, permissions), and provide a code-signing certificate for signed releases (S-4).
+- Flight-command code stays on hold until the owner approves the safety specification.
+
+**Fixes after the first Windows CI runs:**
+- `ApplicationInfoProviderTests` expected the version to start with a hard-coded `0.7.0`. It now compares with the assembly's own version, so a version bump never breaks it.
+- The installer script was corrupted by a faulty scripted edit (every character repeated the comment block), so Inno Setup refused it. It was rewritten whole.

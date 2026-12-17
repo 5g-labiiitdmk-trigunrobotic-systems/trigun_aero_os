@@ -5,12 +5,21 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # The release workflow runs this same pipeline with the version it is releasing.
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version for the installer, for example 0.9.0 or 0.9.0-rc.1. Empty means <Version>-ci.<run number>.'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # github.workflow is the caller's name when called, so a release run never cancels normal CI.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -22,7 +31,7 @@ jobs:
   build-and-test:
     name: Build and test (Windows)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
@@ -63,19 +72,51 @@ jobs:
           $report | Write-Host
           if ($report -match 'has the following vulnerable packages') { throw 'Vulnerable packages found.' }
 
-      - name: Publish release candidate (unsigned, no installer until Phase 9)
+      - name: Install Inno Setup
+        # Inno Setup builds the installer (ADR-0016). Pinned; skipped if the runner image already has it.
         run: |
-          dotnet publish src/TrigunAeroOS.Desktop/TrigunAeroOS.Desktop.csproj --configuration Release --no-build --output artifacts/TrigunAeroOS
-          dotnet publish src/TrigunAeroOS.AdminTool/TrigunAeroOS.AdminTool.csproj --configuration Release --no-build --output artifacts/TrigunAeroOS
-          Get-ChildItem artifacts/TrigunAeroOS -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content artifacts/SHA256SUMS.txt
-          Move-Item artifacts/SHA256SUMS.txt artifacts/TrigunAeroOS/
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version 6.7.1 --no-progress -y; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed.' } }
+          (Get-Item $iscc).VersionInfo.ProductVersion | ForEach-Object { "Inno Setup $_" }
 
-      - name: Upload release candidate
+      - name: Choose the installer version
+        id: version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $props = [xml](Get-Content Directory.Build.props -Raw)
+          $base = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          $version = if ($env:RELEASE_VERSION) { $env:RELEASE_VERSION } else { "$base-ci.$env:GITHUB_RUN_NUMBER" }
+          "Installer version: $version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "previous=$base-alpha.0" >> $env:GITHUB_OUTPUT
+
+      - name: Build the installer (self-contained, win-x64)
+        env:
+          # Code signing happens only when these secrets exist (S-4, ADR-0016). Until then the installer is unsigned.
+          TRIGUN_SIGN_PFX_BASE64: ${{ secrets.TRIGUN_SIGN_PFX_BASE64 }}
+          TRIGUN_SIGN_PFX_PASSWORD: ${{ secrets.TRIGUN_SIGN_PFX_PASSWORD }}
+        run: |
+          # A stand-in "previous release" for the upgrade and rollback test: same code, lower version label.
+          ./scripts/package.ps1 -Version '${{ steps.version.outputs.previous }}'
+          New-Item -ItemType Directory -Force artifacts/previous-installer | Out-Null
+          Move-Item artifacts/installer/*-setup.exe artifacts/previous-installer/
+          ./scripts/package.ps1 -Version '${{ steps.version.outputs.version }}'
+
+      - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: TrigunAeroOS-release-candidate
-          path: artifacts/TrigunAeroOS/
+          name: TrigunAeroOS-installer
+          path: artifacts/installer/
           if-no-files-found: error
+
+      - name: Upload stand-in previous installer (for the upgrade test only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrigunAeroOS-previous-installer
+          path: artifacts/previous-installer/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Print screenshots into the log
         # Some reviewers can read job logs but not download artifacts; each PNG is printed as
@@ -123,3 +164,42 @@ jobs:
         run: |
           dotnet restore tests/TrigunAeroOS.Infrastructure.Tests --locked-mode
           dotnet test tests/TrigunAeroOS.Infrastructure.Tests --configuration Release --no-restore --filter "Category=StoragePressure" --logger "console;verbosity=detailed"
+
+  installer-test:
+    # Phase 9 acceptance: install, start without .NET on the machine, start offline, upgrade,
+    # roll back, uninstall (data kept) and reinstall, on a fresh runner that never built the code.
+    name: Installer test (Windows)
+    needs: build-and-test
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: TrigunAeroOS-installer
+          path: dist/installer
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: TrigunAeroOS-previous-installer
+          path: dist/previous
+
+      - name: Install, upgrade, roll back and uninstall
+        run: |
+          $installer = (Get-ChildItem dist/installer/*-setup.exe).FullName
+          $previous = (Get-ChildItem dist/previous/*-setup.exe).FullName
+          ./scripts/test-install.ps1 -Installer $installer -PreviousInstaller $previous -HideDotnet -LogDirectory "$env:RUNNER_TEMP/install-logs"
+
+      - name: Upload setup logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-test-logs
+          path: ${{ runner.temp }}/install-logs/
+          if-no-files-found: ignore
