@@ -12,6 +12,7 @@ Component                                      Licence        Copyright
 Microsoft.Extensions.* (Hosting, Configuration,
   Options, Logging, DependencyInjection)       MIT            .NET Foundation and Contributors
 Microsoft.Data.Sqlite                          MIT            .NET Foundation and Contributors
+System.IO.Ports                                MIT            .NET Foundation and Contributors
 CommunityToolkit.Mvvm                          MIT            .NET Foundation and Contributors
 Konscious.Security.Cryptography (Argon2,
   Blake2)                                      MIT            Keef Aragon
@@ -31,7 +32,8 @@ MIT License
 ==============================================================================
 
 Copyright (c) .NET Foundation and Contributors (.NET runtime, Windows Desktop
-runtime, Microsoft.Extensions.*, Microsoft.Data.Sqlite, CommunityToolkit.Mvvm)
+runtime, Microsoft.Extensions.*, Microsoft.Data.Sqlite, System.IO.Ports,
+CommunityToolkit.Mvvm)
 Copyright (c) 2024 Keef Aragon (Konscious.Security.Cryptography)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

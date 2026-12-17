@@ -92,14 +92,19 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
     private static void ValidateTelemetry(TelemetrySettings telemetry, List<string> failures)
     {
         const string prefix = AppSettings.SectionName + ":Telemetry:";
-        var known = new[] { "Simulator", "Replay" };
+        var known = Enum.GetNames<Abstractions.Telemetry.TransportKind>();
         foreach (var transport in telemetry.AllowedTransports ?? [])
         {
             if (!known.Contains(transport, StringComparer.OrdinalIgnoreCase))
             {
-                failures.Add($"{prefix}AllowedTransports may only list Simulator and Replay in this build.");
+                failures.Add($"{prefix}AllowedTransports may only list {string.Join(", ", known)}.");
                 break;
             }
+        }
+
+        if (!System.Net.IPAddress.TryParse(telemetry.UdpBindAddress ?? string.Empty, out _))
+        {
+            failures.Add($"{prefix}UdpBindAddress must be an IP address, for example 0.0.0.0 or 127.0.0.1.");
         }
 
         if (telemetry.StaleAfterMilliseconds is < TelemetrySettings.MinStaleMilliseconds or > TelemetrySettings.MaxStaleMilliseconds)

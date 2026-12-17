@@ -33,7 +33,7 @@ internal sealed class FlightRig : IAsyncDisposable
         Settings = settings;
         Faults = new FaultyUnitOfWorkFactory(harness.Db.UnitOfWork);
         Directory.CreateDirectory(harness.Db.Paths.Flights);
-        var factory = new TelemetryChannelFactory(harness.Db.Paths, Options.Create(settings), TimeProvider.System) { SimulatorOptionsOverride = _ => simulator };
+        var factory = new TelemetryChannelFactory(harness.Db.Paths, Options.Create(settings), TimeProvider.System, new TrigunAeroOS.Infrastructure.Simulation.SimulatedVehicle()) { SimulatorOptionsOverride = _ => simulator };
         Telemetry = new TelemetryConnectionManager(factory, harness.Desk.Authorization, harness.Db.UnitOfWork, Options.Create(settings), TimeProvider.System, NullLogger<TelemetryConnectionManager>.Instance)
         {
             ReconnectPolicy = new ReconnectPolicy(2, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(50)),

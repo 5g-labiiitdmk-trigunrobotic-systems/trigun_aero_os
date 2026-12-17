@@ -50,19 +50,25 @@ public sealed partial class DesktopSourceTests
     }
 
     [Fact]
-    public void Flight_control_buttons_stay_disabled_until_the_safety_specification_is_approved()
+    public void Flight_control_buttons_fly_the_simulator_only()
     {
-        // The owner chose to make these controls work, but only after an approved safety
-        // specification and a chosen autopilot protocol (CLAUDE_LOG entry 7). Until then nothing
-        // on screen may be wired to a command.
+        // The owner chose "Buttons plus a gamepad" (2026-12-17, ADR-0017): the strip's buttons fly
+        // the built-in simulator. Real vehicles stay receive-only until the flight-command safety
+        // specification is approved, so every strip button must go through the one simulator
+        // command, and no screen may reach a transport or name a vehicle command of its own.
         var templates = File.ReadAllText(Path.Combine(DesktopDirectory, "Views", "PageTemplates.xaml"));
         var controlButtons = ControlButtonPattern().Matches(templates);
-        Assert.NotEmpty(controlButtons);
-        Assert.All(controlButtons, m => Assert.Contains("IsEnabled=\"False\"", m.Value, StringComparison.Ordinal));
+        Assert.Equal(2, controlButtons.Count); // the five-button row's template and ABORT
+        Assert.All(controlButtons, m => Assert.Contains("RunSimulatorControlCommand", m.Value, StringComparison.Ordinal));
+        Assert.All(controlButtons, m => Assert.DoesNotContain("IsEnabled=\"True\"", m.Value, StringComparison.Ordinal));
 
         var viewModels = Directory.EnumerateFiles(Path.Combine(DesktopDirectory, "ViewModels"), "*.cs", SearchOption.AllDirectories)
-            .Select(File.ReadAllText);
+            .Select(File.ReadAllText)
+            .ToList();
         Assert.DoesNotContain(viewModels, t => CommandWordPattern().IsMatch(t));
+        Assert.DoesNotContain(viewModels, t => t.Contains("ITelemetryTransport", StringComparison.Ordinal) || t.Contains("ITelemetryChannelFactory", StringComparison.Ordinal));
+        var commandCallers = viewModels.Where(t => t.Contains("SimulatorControl.ExecuteAsync", StringComparison.Ordinal)).ToList();
+        Assert.Single(commandCallers); // Mission Control's strip; the gamepad goes through GamepadSimulatorControl
     }
 
     [Fact]
@@ -119,8 +125,8 @@ public sealed partial class DesktopSourceTests
     [GeneratedRegex(@"\{StaticResource\s+Brush\.[^}]*\}")]
     private static partial Regex StaticBrushPattern();
 
-    /// <summary>Buttons in the mockup's quick actions and mission bar.</summary>
-    [GeneratedRegex("<Button[^>]*ControlsNotice[^>]*>")]
+    /// <summary>The flight-control strip's buttons (each carries the simulator command).</summary>
+    [GeneratedRegex("<Button[^>]*Button\\.Strip\\.Control[^>]*>")]
     private static partial Regex ControlButtonPattern();
 
     /// <summary>Method names that would mean a vehicle command had been wired up.</summary>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TrigunAeroOS.Application.Abstractions.Files;
+using TrigunAeroOS.Application.Abstractions.Telemetry;
 using TrigunAeroOS.Application.Audit;
 using TrigunAeroOS.Application.Diagnostics;
 using TrigunAeroOS.Application.FlightLogs;
@@ -8,6 +9,7 @@ using TrigunAeroOS.Application.Missions;
 using TrigunAeroOS.Application.Replay;
 using TrigunAeroOS.Application.Security;
 using TrigunAeroOS.Application.Settings;
+using TrigunAeroOS.Application.Simulation;
 using TrigunAeroOS.Application.Telemetry;
 using TrigunAeroOS.Application.Users;
 using TrigunAeroOS.Application.Vehicles;
@@ -27,6 +29,9 @@ public sealed record DesktopServices(
     AuditQueryService Audit,
     ISessionContext Session,
     TelemetryConnectionManager Telemetry,
+    ITelemetrySourceCatalog TelemetrySources,
+    SimulatorControlService SimulatorControl,
+    GamepadSimulatorControl Gamepad,
     FlightRecorder Recorder,
     FlightHistoryService History,
     FlightExportService Export,

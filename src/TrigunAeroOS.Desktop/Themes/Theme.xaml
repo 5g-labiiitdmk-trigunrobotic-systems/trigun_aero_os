@@ -322,23 +322,44 @@
     </Style>
 
     <!--
-        Unavailable control-strip button (flight controls until the safety specification is
-        approved, or with no vehicle): transparent, dashed outline, tertiary text, as in the design.
+        Unavailable control-strip button (flight controls with no controllable simulator
+        connected): transparent, dashed outline, tertiary text, as in the design.
     -->
+    <ControlTemplate x:Key="Template.Strip.Unavailable" TargetType="Button">
+        <Grid Background="Transparent">
+            <Rectangle RadiusX="3" RadiusY="3" Stroke="{DynamicResource Brush.Border.Control}" StrokeThickness="1"
+                       StrokeDashArray="3 2" SnapsToDevicePixels="True" />
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </ControlTemplate>
     <Style x:Key="Button.Strip.Unavailable" TargetType="Button" BasedOn="{StaticResource Button.Strip}">
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
         <Setter Property="Cursor" Value="Arrow" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Grid>
-                        <Rectangle RadiusX="3" RadiusY="3" Stroke="{DynamicResource Brush.Border.Control}" StrokeThickness="1"
-                                   StrokeDashArray="3 2" SnapsToDevicePixels="True" />
-                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Template" Value="{StaticResource Template.Strip.Unavailable}" />
+    </Style>
+
+    <!--
+        Simulator flight-control buttons (ADR-0017): the normal strip look while the controllable
+        simulator is connected, the unavailable look otherwise.
+    -->
+    <Style x:Key="Button.Strip.Control" TargetType="Button" BasedOn="{StaticResource Button.Strip}">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+                <Setter Property="Cursor" Value="Arrow" />
+                <Setter Property="Template" Value="{StaticResource Template.Strip.Unavailable}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Button.Strip.Control.Danger" TargetType="Button" BasedOn="{StaticResource Button.Strip.Danger}">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+                <Setter Property="Cursor" Value="Arrow" />
+                <Setter Property="Template" Value="{StaticResource Template.Strip.Unavailable}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ========== Page toolbar ========== -->

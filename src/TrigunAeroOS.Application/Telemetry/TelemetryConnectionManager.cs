@@ -91,6 +91,12 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>The source being connected or connected now; null when disconnected.</summary>
+    public TransportProfile? CurrentProfile { get; private set; }
+
+    /// <summary>The vehicle the protocol reported on the current link, for example "MAVLink system 1". Null until the first sample.</summary>
+    public string? CurrentSourceId { get; private set; }
+
     /// <summary>Last transport problem, in words safe to show (no paths or payloads).</summary>
     public string? LastError { get; private set; }
 
@@ -131,6 +137,8 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
             _firstOutcome = new TaskCompletionSource<ConnectionState>(TaskCreationOptions.RunContinuationsAsynchronously);
             first = _firstOutcome.Task;
             LastError = null;
+            CurrentProfile = profile;
+            CurrentSourceId = null;
             Telemetry.Reset();
             _lastSequence.Clear();
             _loop = Task.Run(() => RunAsync(profile, _stop.Token), CancellationToken.None);
@@ -170,6 +178,8 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
             _stop?.Dispose();
             _stop = null;
             _loop = null;
+            CurrentProfile = null;
+            CurrentSourceId = null;
         }
 
         Telemetry.Reset();
@@ -496,6 +506,7 @@ public sealed partial class TelemetryConnectionManager : IAsyncDisposable
             Diagnostics.InvalidFields(check.InvalidFields.Count);
         }
 
+        CurrentSourceId = sample.SourceId;
         Telemetry.Apply(sample, check);
         var published = sample.WithoutFields(check.InvalidFields.Keys);
 

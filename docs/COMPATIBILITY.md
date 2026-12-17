@@ -6,12 +6,17 @@ What Trigun AeroOS can connect to and read today (VEH-007). Anything not listed 
 
 | Source | Protocol | Status | Notes |
 |---|---|---|---|
-| Built-in simulator | [trigun-sim/1](formats/trigun-sim-v1.md) | Supported (testing) | Scenarios `SampleVehicle` and `FaultInjection`. No real vehicle is involved. |
+| Built-in simulator | [trigun-sim/1](formats/trigun-sim-v1.md) | Supported (testing) | Scenarios `SampleVehicle`, `FaultInjection` and `Controllable` (flown with the Mission Control buttons or a gamepad, ADR-0017). No real vehicle is involved. |
 | Replay of a `.tsim` file | trigun-sim/1 | Supported (testing) | Files must be inside the managed `Flights` folder. Receive-only. |
-| Serial, UDP or TCP links | none | **Not supported** | Waits for the owner to choose vehicle families and protocols (ADR-0006 items 2 and 3). |
-| Any real vehicle or autopilot | none | **Not supported** | No real protocol adapter exists yet. Fixtures from real equipment are needed before one is added. |
+| Serial / USB telemetry radio | MAVLink 1 and 2 (`mavlink/2`) | Supported, **receive-only** (ADR-0017) | COM port, 8N1, 9,600–921,600 baud (57,600 for SiK radios). |
+| UDP | MAVLink 1 and 2 | Supported, **receive-only** (ADR-0017) | Listens on a port (default 14550), for SITL, companion computers and network radios. |
+| ArduPilot (Copter, Plane, Rover) | MAVLink | Read-only, tested with pymavlink packets | Set the stream rates (`SRn_*` or `MAVn_*`) once, or only heartbeats arrive. |
+| PX4 | MAVLink | Read-only, tested with pymavlink packets | Streams by default. |
+| TCP links, DJI and other non-MAVLink vehicles | none | **Not supported** | |
 
-No source can send anything to a vehicle. There is no command path in this build.
+MAVLink messages read: HEARTBEAT, SYS_STATUS (battery voltage and remaining), ATTITUDE, GLOBAL_POSITION_INT, VFR_HUD. Others are skipped. Signed MAVLink 2 frames are read but their signature is not checked.
+
+No source can send anything to a vehicle: the serial and UDP links only read, and an architecture test checks that they never write. The flight-control buttons and the gamepad act on the built-in controllable simulator only.
 
 ## Mission files
 

@@ -14,6 +14,7 @@ The product's own license is not decided yet (see ADR-0006). Until it is, treat 
 | Microsoft.Extensions.Options (+ .ConfigurationExtensions) | 10.0.15 | MIT | Application, Infrastructure | Settings binding and validation |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.15 | MIT | Application, Infrastructure | Logging interfaces |
 | Microsoft.Data.Sqlite | 10.0.15 | MIT | Infrastructure | SQLite ADO.NET provider |
+| System.IO.Ports (+ runtime.native.System.IO.Ports) | 10.0.15 | MIT | Infrastructure | Serial/USB telemetry radios, read only (ADR-0017). .NET Foundation package; no other new dependency (the gamepad uses Windows' own XInput) |
 | SQLitePCLRaw.bundle_e_sqlite3 (+ core, lib, provider) | 2.1.13 (transitive) | Apache-2.0 | Infrastructure | Ships the native `e_sqlite3` library. SQLite itself is public domain. |
 | Serilog | 4.4.2 | Apache-2.0 | Infrastructure | Structured logging |
 | Serilog.Sinks.File | 8.0.0 | Apache-2.0 | Infrastructure | Rolling log files |

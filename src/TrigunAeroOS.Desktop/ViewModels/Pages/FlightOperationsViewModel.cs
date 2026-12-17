@@ -14,15 +14,38 @@ namespace TrigunAeroOS.Desktop.ViewModels.Pages;
 /// <summary>
 /// Telemetry source and flight recording. Both only receive and store data: connecting opens a
 /// receive-only link, and recording writes what arrives. Nothing here sends anything to a vehicle.
+/// A real drone is reached over a serial/USB telemetry radio or UDP with MAVLink 2, read-only
+/// (ADR-0017).
 /// </summary>
 public sealed partial class FlightOperationsViewModel(ShellViewModel shell) : PageViewModel(shell, shell.Logger), ILivePage
 {
-    public IReadOnlyList<string> Sources { get; } = ["Simulator: sample vehicle", "Simulator: fault injection", "Replay file (.tsim)"];
+    public const string SampleSimulator = "Simulator: sample vehicle";
+    public const string FaultSimulator = "Simulator: fault injection";
+    public const string ControllableSimulator = "Simulator: controllable vehicle";
+    public const string ReplaySource = "Replay file (.tsim)";
+    public const string SerialSource = "Serial / USB telemetry radio (MAVLink)";
+    public const string UdpSource = "UDP network (MAVLink)";
+
+    public IReadOnlyList<string> Sources { get; } = [SampleSimulator, ControllableSimulator, FaultSimulator, ReplaySource, SerialSource, UdpSource];
+
+    public ObservableCollection<string> SerialPorts { get; } = [];
+
+    public IReadOnlyList<int> BaudRates { get; } = TelemetrySettings.SupportedBaudRates;
+
+    [ObservableProperty]
+    public partial string? SelectedSerialPort { get; set; }
+
+    /// <summary>57,600 is the usual rate for SiK telemetry radios; USB cables to a flight controller often use 115,200.</summary>
+    [ObservableProperty]
+    public partial int SelectedBaudRate { get; set; } = 57_600;
+
+    [ObservableProperty]
+    public partial string UdpPort { get; set; } = TelemetrySettings.DefaultUdpPort.ToString(CultureInfo.InvariantCulture);
 
     public ObservableCollection<VehicleProfile> Vehicles { get; } = [];
 
     [ObservableProperty]
-    public partial string SelectedSource { get; set; } = "Simulator: sample vehicle";
+    public partial string SelectedSource { get; set; } = SampleSimulator;
 
     [ObservableProperty]
     public partial string ReplayFileName { get; set; } = string.Empty;
@@ -42,9 +65,52 @@ public sealed partial class FlightOperationsViewModel(ShellViewModel shell) : Pa
     [ObservableProperty]
     public partial bool IsRecording { get; set; }
 
-    public bool IsReplay => SelectedSource.StartsWith("Replay", StringComparison.Ordinal);
+    public bool IsReplay => SelectedSource == ReplaySource;
 
-    partial void OnSelectedSourceChanged(string value) => OnPropertyChanged(nameof(IsReplay));
+    public bool IsSerial => SelectedSource == SerialSource;
+
+    public bool IsUdp => SelectedSource == UdpSource;
+
+    /// <summary>A short hint for the chosen source.</summary>
+    public string SourceHint => SelectedSource switch
+    {
+        ControllableSimulator => "Fly it from Mission Control with the flight buttons or an Xbox-compatible gamepad.",
+        SerialSource => "Receive-only. ArduPilot sends position and battery only after its stream rates (SRn_ or MAVn_ parameters) are set once in its setup tool. See the user guide.",
+        UdpSource => "Receive-only. Point the drone, companion computer or SITL at this PC on this port. Windows may ask to allow the app through the firewall.",
+        _ => string.Empty,
+    };
+
+    public bool HasSourceHint => SourceHint.Length > 0;
+
+    partial void OnSelectedSourceChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSourceHint));
+        OnPropertyChanged(nameof(IsReplay));
+        OnPropertyChanged(nameof(IsSerial));
+        OnPropertyChanged(nameof(IsUdp));
+        OnPropertyChanged(nameof(SourceHint));
+        if (value == SerialSource && SerialPorts.Count == 0)
+        {
+            RefreshPorts();
+        }
+    }
+
+    /// <summary>Lists the serial ports Windows knows about now (a radio plugged in later needs a refresh).</summary>
+    [RelayCommand]
+    private void RefreshPorts()
+    {
+        var previous = SelectedSerialPort;
+        SerialPorts.Clear();
+        foreach (var port in Services.TelemetrySources.SerialPorts())
+        {
+            SerialPorts.Add(port);
+        }
+
+        SelectedSerialPort = SerialPorts.Contains(previous ?? string.Empty) ? previous : SerialPorts.FirstOrDefault();
+        Message = SerialPorts.Count == 0
+            ? "No serial ports found. Plug in the telemetry radio or USB cable, wait for Windows to install its driver, then refresh."
+            : string.Create(CultureInfo.CurrentCulture, $"{SerialPorts.Count} serial port(s) found.");
+    }
 
     public override Task LoadAsync() => RunAsync(async () =>
     {
@@ -61,12 +127,41 @@ public sealed partial class FlightOperationsViewModel(ShellViewModel shell) : Pa
     [RelayCommand]
     private Task ConnectAsync() => RunAsync(async () =>
     {
-        var profile = SelectedSource switch
+        TransportProfile profile;
+        switch (SelectedSource)
         {
-            "Simulator: fault injection" => new TransportProfile(TransportKind.Simulator, SimulatorScenarios.FaultInjection),
-            "Replay file (.tsim)" => new TransportProfile(TransportKind.Replay, ReplayFileName: ReplayFileName.Trim()),
-            _ => new TransportProfile(TransportKind.Simulator, SimulatorScenarios.SampleVehicle),
-        };
+            case FaultSimulator:
+                profile = new TransportProfile(TransportKind.Simulator, SimulatorScenarios.FaultInjection);
+                break;
+            case ControllableSimulator:
+                profile = new TransportProfile(TransportKind.Simulator, SimulatorScenarios.Controllable);
+                break;
+            case ReplaySource:
+                profile = new TransportProfile(TransportKind.Replay, ReplayFileName: ReplayFileName.Trim());
+                break;
+            case SerialSource:
+                if (string.IsNullOrEmpty(SelectedSerialPort))
+                {
+                    Message = "Choose the serial port of the telemetry radio or USB cable. Use Refresh if it is not listed.";
+                    return;
+                }
+
+                profile = new TransportProfile(TransportKind.Serial, SerialPort: SelectedSerialPort, BaudRate: SelectedBaudRate);
+                break;
+            case UdpSource:
+                if (!int.TryParse(UdpPort.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+                {
+                    Message = "Enter the UDP port as a number, for example 14550.";
+                    return;
+                }
+
+                profile = new TransportProfile(TransportKind.Udp, UdpPort: port);
+                break;
+            default:
+                profile = new TransportProfile(TransportKind.Simulator, SimulatorScenarios.SampleVehicle);
+                break;
+        }
+
         var state = await Services.Telemetry.ConnectAsync(profile, None).ConfigureAwait(true);
         Message = "Connection: " + state;
     });
@@ -87,7 +182,12 @@ public sealed partial class FlightOperationsViewModel(ShellViewModel shell) : Pa
             return;
         }
 
-        var source = SelectedSource.StartsWith("Replay", StringComparison.Ordinal) ? FlightSessionSource.Replay : FlightSessionSource.Simulator;
+        var source = Services.Telemetry.CurrentProfile?.Kind switch
+        {
+            TransportKind.Replay => FlightSessionSource.Replay,
+            TransportKind.Serial or TransportKind.Udp => FlightSessionSource.Live,
+            _ => FlightSessionSource.Simulator,
+        };
         await Services.Recorder.StartAsync(vehicle.Id, source, None).ConfigureAwait(true);
         Message = "Recording started.";
     });
@@ -104,7 +204,9 @@ public sealed partial class FlightOperationsViewModel(ShellViewModel shell) : Pa
     public void Refresh()
     {
         var c = Services.Telemetry.Diagnostics.Read();
-        ConnectionText = "State: " + Services.Telemetry.State;
+        ConnectionText = Services.Telemetry.LastError is { Length: > 0 } error
+            ? "State: " + Services.Telemetry.State + " · " + error
+            : "State: " + Services.Telemetry.State;
         CountersText = string.Create(CultureInfo.CurrentCulture, $"Samples {c.Samples} · invalid fields {c.InvalidFields} · sequence gaps {c.SequenceGaps} · stale times {c.StaleTimestamps} · timeouts {c.ReadTimeouts} · reconnects {c.Reconnects} · dropped {c.SubscriberDrops + c.BufferOverflows}");
         var r = Services.Recorder.Status;
         IsRecording = r.State == RecorderState.Recording;
