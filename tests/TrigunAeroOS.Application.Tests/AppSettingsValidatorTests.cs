@@ -155,6 +155,24 @@ public sealed class AppSettingsValidatorTests
         Assert.Contains(result.Failures!, f => f.Contains("UdpBindAddress", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("http://tile.openstreetmap.org/{z}/{x}/{y}.png")]
+    [InlineData("https://tile.openstreetmap.org/{z}/{x}.png")]
+    [InlineData("not a url {z}{x}{y}")]
+    public void Street_map_tiles_need_an_https_template_with_z_x_and_y(string template)
+    {
+        var settings = new AppSettings { DatabasePath = "Data/trigun.db" };
+        settings.MapTiles.UrlTemplate = template;
+
+        var result = _validator.Validate(null, settings);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("MapTiles:UrlTemplate", StringComparison.Ordinal));
+
+        settings.MapTiles.Enabled = false;
+        Assert.True(_validator.Validate(null, settings).Succeeded);
+    }
+
     [Fact]
     public void Telemetry_and_gis_limits_are_range_checked()
     {

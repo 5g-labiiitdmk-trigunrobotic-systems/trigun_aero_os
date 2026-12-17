@@ -73,6 +73,43 @@ public sealed class AppSettingsValidator : IValidateOptions<AppSettings>
         ValidateTelemetry(options.Telemetry ?? new TelemetrySettings(), failures);
         ValidateFlightData(options, failures);
 
+        var tiles = options.MapTiles ?? new MapTileSettings();
+        if (tiles.Enabled)
+        {
+            var template = tiles.UrlTemplate ?? string.Empty;
+            if (!Uri.TryCreate(template.Replace("{z}", "0", StringComparison.Ordinal).Replace("{x}", "0", StringComparison.Ordinal).Replace("{y}", "0", StringComparison.Ordinal), UriKind.Absolute, out var tileUri)
+                || tileUri.Scheme != Uri.UriSchemeHttps
+                || !template.Contains("{z}", StringComparison.Ordinal) || !template.Contains("{x}", StringComparison.Ordinal) || !template.Contains("{y}", StringComparison.Ordinal))
+            {
+                failures.Add($"{AppSettings.SectionName}:MapTiles:UrlTemplate must be an https address containing {{z}}, {{x}} and {{y}}.");
+            }
+
+            if (string.IsNullOrWhiteSpace(tiles.Attribution))
+            {
+                failures.Add($"{AppSettings.SectionName}:MapTiles:Attribution must name the map data source; most tile servers require the credit.");
+            }
+
+            if (tiles.MaxZoom is < 1 or > 22)
+            {
+                failures.Add($"{AppSettings.SectionName}:MapTiles:MaxZoom must be between 1 and 22.");
+            }
+
+            if (tiles.MaxConcurrentDownloads is < 1 or > 4)
+            {
+                failures.Add($"{AppSettings.SectionName}:MapTiles:MaxConcurrentDownloads must be between 1 and 4 (OpenStreetMap allows 2).");
+            }
+
+            if (tiles.DefaultCacheDays is < 1 or > 365)
+            {
+                failures.Add($"{AppSettings.SectionName}:MapTiles:DefaultCacheDays must be between 1 and 365.");
+            }
+
+            if (tiles.MaxCacheMegabytes is < 10 or > 100_000)
+            {
+                failures.Add($"{AppSettings.SectionName}:MapTiles:MaxCacheMegabytes must be between 10 and 100000.");
+            }
+        }
+
         var gis = options.Gis ?? new GisSettings();
         if (gis.MaxImportMegabytes is < 1 or > GisSettings.MaxAllowedImportMegabytes)
         {

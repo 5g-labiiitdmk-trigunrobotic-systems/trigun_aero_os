@@ -833,3 +833,28 @@ v.vfr_hud_encode(5.0, 4.5, 90, 40, 150.0, 0.5).pack(v)
 | `.github/workflows/demo-video.yml`, `tests/…/DemoRecordingTests.cs` | A workflow that drives the real app on Windows (plan a mission, show the drone sources, fly the controllable simulator, show the recorded flight), saves captioned frames, and encodes an MP4 on Linux | Produces the owner's demo video. The test does nothing unless `TRIGUN_DEMO_DIR` is set, so normal CI is unchanged |
 
 **Decision:** the trail is an in-memory picture only. Clearing it never touches the flight recorder or the database.
+
+## Entry 15: Street map (OpenStreetMap) with an offline tile cache; release 0.11.0
+
+**Task:** The owner asked "what about the location map" and agreed to an OpenStreetMap street map with an offline cache, satellite later (2026-12-17). He then asked to "merge and create a new release".
+
+**Approach:** keep network and disk work in Infrastructure behind an Application interface, keep the screens' drawing in the existing map control, and follow the OpenStreetMap tile usage policy by construction (and test it), since the public server can block clients that do not.
+
+**Changes:**
+
+| File | Change | Why |
+|---|---|---|
+| `Application/Abstractions/Maps/IMapTileProvider.cs`, `Application/Maps/WebMercator.cs` | Tile interface; XYZ / Web Mercator maths | Screens ask for tiles without touching the network or disk; the maths is tested on Linux |
+| `Application/Settings/AppSettings.cs`, `AppSettingsValidator.cs`, `config/appsettings.json` | `MapTiles` settings with validation (https template with {z}/{x}/{y}, credit required, 1–4 downloads) | Switchable provider; can be turned off completely |
+| `Infrastructure/Maps/CachingTileProvider.cs` | Disk cache with expiry/ETag, revalidation, stale-while-offline, 2 downloads at a time, one download per tile, pauses after failures and refusals, image check, size-limited cache | Offline use in the field and the usage policy |
+| `Desktop/ViewModels/MapBasemap.cs`, `PageViewModel.cs`, `ShellViewModel.cs`, `DesktopServices.cs`, `IUserPreferenceStore.cs` | Shared Plain/Street choice (remembered per user), decoded tiles kept in memory, redraw on arrival | Every map shows the same background |
+| `Desktop/Controls/MapView.cs`, `Views/PageTemplates.xaml` | Tiles drawn under the overlays through the same projection, coarser stand-ins while loading, wash for readability, clickable "© OpenStreetMap contributors"; Plain / Street / Satellite (disabled) on Mission Control and Mission Planner | The owner's request; required credit |
+| `tests/…/CachingTileProviderTests.cs`, `AppSettingsValidatorTests.cs` | Cache reuse, revalidation with 304, offline fallback and pause, refusal back-off, User-Agent and at most two at once, single download per tile, invalid/too-deep/non-image tiles, cache trimming, tile maths | Behaviour and policy checks without contacting a real server |
+| `docs/DECISIONS/0018-…`, user and deployment guides, COMPATIBILITY, LICENSES, README, `RELEASE_NOTES_0.11.0.md`, version 0.11.0 | Record, explain, release | |
+
+**Decisions and their reasons:**
+- **No "download this area" button.** OpenStreetMap's policy forbids bulk downloads from its server. Offline use comes from viewing an area first; a real area download needs a provider that allows it (owner decision in ADR-0018).
+- **Street by default.** It is what the owner asked for; Plain needs one click and is remembered.
+- **Privacy:** viewing a new area tells the tile server roughly where the user is looking. This is stated in the ADR and guides, with the setting that turns it off.
+- **Projection:** the overlays keep their equirectangular projection; tile corners go through it. At mission scale (a few kilometres) the difference from Web Mercator is far below a pixel.
+

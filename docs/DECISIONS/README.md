@@ -19,5 +19,6 @@
 | [0015](0015-mavlink-flight-command-safety.md) | MAVLink flight commands: safety specification before any code | Proposed |
 | [0016](0016-windows-installer-and-releases.md) | Windows installer, signing and releases (Phase 9) | Proposed |
 | [0017](0017-read-only-mavlink-and-simulator-controls.md) | Read-only MAVLink link to real drones; flight controls for the simulator only | Proposed |
+| [0018](0018-street-map-tiles.md) | OpenStreetMap street map with an offline tile cache | Proposed |
 
 Copy [`template.md`](template.md) for a new record. Number sequentially and never reuse a number; supersede instead of editing an accepted decision.

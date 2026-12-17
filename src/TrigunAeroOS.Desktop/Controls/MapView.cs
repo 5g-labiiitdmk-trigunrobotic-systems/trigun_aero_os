@@ -1,9 +1,13 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using TrigunAeroOS.Application.Abstractions.Maps;
+using TrigunAeroOS.Application.Maps;
 using TrigunAeroOS.Desktop.Presentation;
 using TrigunAeroOS.Desktop.Themes;
+using TrigunAeroOS.Desktop.ViewModels;
 
 namespace TrigunAeroOS.Desktop.Controls;
 
@@ -11,8 +15,8 @@ namespace TrigunAeroOS.Desktop.Controls;
 /// Draws geofences, the mission route, the recent track and the vehicle in the style of the
 /// owner's design of 2026-12-15: plain ground tone, route in white dashes, flown track in the
 /// accent colour, numbered waypoint discs, a square home marker, the inclusion fence as a
-/// dash-dot line with the outside shaded, exclusion zones hatched red. There is no basemap: map
-/// tiles need an approved offline source (ADR-0006 item 5), so none is drawn or imitated.
+/// dash-dot line with the outside shaded, exclusion zones hatched red. Under it, the plain
+/// ground or the OpenStreetMap street map with its credit (ADR-0018, <see cref="Basemap"/>).
 /// The wheel or the zoom buttons zoom, dragging pans, <see cref="Fit"/> shows everything again,
 /// and <see cref="CursorText"/> gives the position under the pointer.
 /// </summary>
@@ -33,6 +37,10 @@ public sealed class MapView : FrameworkElement
     public static readonly DependencyProperty FollowVehicleProperty = DependencyProperty.Register(
         nameof(FollowVehicle), typeof(bool), typeof(MapView), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>The shared map background (plain or street).</summary>
+    public static readonly DependencyProperty BasemapProperty = DependencyProperty.Register(
+        nameof(Basemap), typeof(MapBasemap), typeof(MapView), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnBasemapChanged));
+
     private static readonly DependencyPropertyKey CursorTextKey = DependencyProperty.RegisterReadOnly(
         nameof(CursorText), typeof(string), typeof(MapView), new PropertyMetadata("—"));
 
@@ -45,6 +53,8 @@ public sealed class MapView : FrameworkElement
     private Vector _pan;
     private Point? _dragFrom;
     private (double Latitude, double Longitude)? _centreOn;
+    private Point? _pressedAt;
+    private Rect _attributionBox = Rect.Empty;
 
     static MapView()
     {
@@ -60,8 +70,23 @@ public sealed class MapView : FrameworkElement
         // Everything is drawn by hand, so keep it inside the panel.
         ClipToBounds = true;
         Focusable = false;
-        Loaded += (_, _) => ThemeManager.ThemeChanged += OnThemeChanged;
-        Unloaded += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+        Loaded += (_, _) =>
+        {
+            ThemeManager.ThemeChanged += OnThemeChanged;
+            if (Basemap is { } map)
+            {
+                map.Changed -= OnBasemapContentChanged;
+                map.Changed += OnBasemapContentChanged;
+            }
+        };
+        Unloaded += (_, _) =>
+        {
+            ThemeManager.ThemeChanged -= OnThemeChanged;
+            if (Basemap is { } map)
+            {
+                map.Changed -= OnBasemapContentChanged;
+            }
+        };
     }
 
     public static RoutedCommand ZoomInCommand { get; } = new(nameof(ZoomInCommand), typeof(MapView));
@@ -76,6 +101,12 @@ public sealed class MapView : FrameworkElement
     {
         get => (bool)GetValue(FollowVehicleProperty);
         set => SetValue(FollowVehicleProperty, value);
+    }
+
+    public MapBasemap? Basemap
+    {
+        get => (MapBasemap?)GetValue(BasemapProperty);
+        set => SetValue(BasemapProperty, value);
     }
 
     public MapScene Scene
@@ -135,14 +166,32 @@ public sealed class MapView : FrameworkElement
         ArgumentNullException.ThrowIfNull(e);
         base.OnMouseLeftButtonDown(e);
         _dragFrom = e.GetPosition(this);
+        _pressedAt = _dragFrom;
         CaptureMouse();
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
+        ArgumentNullException.ThrowIfNull(e);
         base.OnMouseLeftButtonUp(e);
+        var at = e.GetPosition(this);
+        var clicked = _pressedAt is { } down && (at - down).Length < 4;
         _dragFrom = null;
+        _pressedAt = null;
         ReleaseMouseCapture();
+
+        // The map credit links to the data source's copyright page, as OpenStreetMap asks.
+        if (clicked && _attributionBox.Contains(at) && Basemap is { } map && Uri.TryCreate(map.AttributionUrl, UriKind.Absolute, out var link) && link.Scheme == Uri.UriSchemeHttps)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                // No browser: the credit is still shown.
+            }
+        }
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -181,22 +230,27 @@ public sealed class MapView : FrameworkElement
         var b = new Palette(this);
         var size = new Rect(0, 0, ActualWidth, ActualHeight);
         dc.DrawRectangle(b.Ground, null, size);
-
-        // A quiet 80 px grid in the contour colour, so the plain ground still reads as a map.
-        var grid = new Pen(b.Contour, 1);
-        for (var x = 0.0; x < ActualWidth; x += 80)
-        {
-            dc.DrawLine(grid, new Point(x + 0.5, 0), new Point(x + 0.5, ActualHeight));
-        }
-
-        for (var y = 0.0; y < ActualHeight; y += 80)
-        {
-            dc.DrawLine(grid, new Point(0, y + 0.5), new Point(ActualWidth, y + 0.5));
-        }
+        _attributionBox = Rect.Empty;
 
         var scene = Scene ?? MapScene.Empty;
         var m = FitMargin;
         _projection = MapProjection.Fit(scene.AllPoints, Math.Max(0, ActualWidth - m.Left - m.Right), Math.Max(0, ActualHeight - m.Top - m.Bottom), 0);
+        var street = Basemap is { IsStreet: true, IsAvailable: true } map ? map : null;
+        if (_projection is null || street is null)
+        {
+            // A quiet 80 px grid in the contour colour, so the plain ground still reads as a map.
+            var grid = new Pen(b.Contour, 1);
+            for (var x = 0.0; x < ActualWidth; x += 80)
+            {
+                dc.DrawLine(grid, new Point(x + 0.5, 0), new Point(x + 0.5, ActualHeight));
+            }
+
+            for (var y = 0.0; y < ActualHeight; y += 80)
+            {
+                dc.DrawLine(grid, new Point(0, y + 0.5), new Point(ActualWidth, y + 0.5));
+            }
+        }
+
         if (_projection is null)
         {
             DrawNote(dc, b, "No mission, geofence or position to show yet.", new Point(ActualWidth / 2, ActualHeight / 2), centred: true);
@@ -223,6 +277,11 @@ public sealed class MapView : FrameworkElement
         {
             var v = projection.ToView(c.Latitude, c.Longitude);
             return ToScreen(new Point(v.X + m.Left, v.Y + m.Top));
+        }
+
+        if (street is not null)
+        {
+            DrawTiles(dc, b, street, projection, P);
         }
 
         DrawZones(dc, b, scene, P);
@@ -335,11 +394,108 @@ public sealed class MapView : FrameworkElement
         return geometry;
     }
 
-    /// <summary>Beside the scale bar on a wide map; above it on a narrow one, so the two never overlap.</summary>
+    /// <summary>
+    /// The street-map tiles under everything else. Each tile's corners go through the same
+    /// projection as the mission, so the street map and the overlays line up. While a tile loads,
+    /// a coarser tile already in memory stands in for it. A wash of the ground colour keeps the
+    /// white route and labels readable on the bright map.
+    /// </summary>
+    private void DrawTiles(DrawingContext dc, Palette b, MapBasemap map, MapProjection projection, Func<(double, double), Point> p)
+    {
+        (double Latitude, double Longitude) GeoAt(Point screen)
+        {
+            var at = ToBase(screen);
+            return projection.ToGeo(at.X, at.Y);
+        }
+
+        var northWest = GeoAt(new Point(0, 0));
+        var southEast = GeoAt(new Point(ActualWidth, ActualHeight));
+        var middleLatitude = (northWest.Latitude + southEast.Latitude) / 2;
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var zoom = WebMercator.ZoomFor(projection.MetersPerPixel / _zoom / Math.Max(1, dpi), middleLatitude, map.MaxZoom);
+
+        int x0, x1, y0, y1;
+        while (true)
+        {
+            var last = (1 << zoom) - 1;
+            x0 = Math.Clamp((int)Math.Floor(WebMercator.TileX(northWest.Longitude, zoom)), 0, last);
+            x1 = Math.Clamp((int)Math.Floor(WebMercator.TileX(southEast.Longitude, zoom)), 0, last);
+            y0 = Math.Clamp((int)Math.Floor(WebMercator.TileY(northWest.Latitude, zoom)), 0, last);
+            y1 = Math.Clamp((int)Math.Floor(WebMercator.TileY(southEast.Latitude, zoom)), 0, last);
+
+            // Never ask for a screenful of tiny tiles (a very wide view): use a coarser zoom.
+            if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 48 || zoom == 0)
+            {
+                break;
+            }
+
+            zoom--;
+        }
+
+        Rect TileRect(int z, int x, int y)
+        {
+            var nw = p((WebMercator.Latitude(y, z), WebMercator.Longitude(x, z)));
+            var se = p((WebMercator.Latitude(y + 1, z), WebMercator.Longitude(x + 1, z)));
+            return new Rect(nw, se);
+        }
+
+        for (var y = y0; y <= y1; y++)
+        {
+            for (var x = x0; x <= x1; x++)
+            {
+                var rect = TileRect(zoom, x, y);
+                rect.Inflate(0.5, 0.5); // no hairline seams between tiles
+                if (map.Get(new TileId(zoom, x, y)) is { } image)
+                {
+                    dc.DrawImage(image, rect);
+                    continue;
+                }
+
+                for (var up = 1; up <= 4 && zoom - up >= 0; up++)
+                {
+                    var parent = new TileId(zoom - up, x >> up, y >> up);
+                    if (map.Peek(parent) is { } stand)
+                    {
+                        dc.PushClip(new RectangleGeometry(rect));
+                        dc.DrawImage(stand, TileRect(parent.Zoom, parent.X, parent.Y));
+                        dc.Pop();
+                        break;
+                    }
+                }
+            }
+        }
+
+        dc.PushOpacity(ThemeManager.IsLight ? 0.12 : 0.38);
+        dc.DrawRectangle(b.Ground, null, new Rect(0, 0, ActualWidth, ActualHeight));
+        dc.Pop();
+    }
+
+    /// <summary>
+    /// Bottom right: the street map's credit (required by OpenStreetMap; it links to the
+    /// copyright page), or a note when the street map is turned off. Above the scale bar on a
+    /// narrow map, so the two never overlap.
+    /// </summary>
     private void DrawBasemapNote(DrawingContext dc, Palette b)
     {
         var above = ActualWidth < 560 ? 30 : 0;
-        DrawNote(dc, b, "No basemap: map tiles need an approved offline source", new Point(ActualWidth - 10, ActualHeight - ScaleBarBottom - 16 - above), centred: false, right: true);
+        var bottom = ActualHeight - ScaleBarBottom - 16 - above;
+        if (Basemap is { IsStreet: true, IsAvailable: true } map)
+        {
+            var text = Text(map.Attribution, 10.5, b.Primary, FontWeights.Normal, mono: false);
+            text.MaxTextWidth = Math.Max(1, ActualWidth - 24);
+            text.MaxLineCount = 1;
+            text.Trimming = TextTrimming.CharacterEllipsis;
+            var box = new Rect(ActualWidth - text.Width - 18, bottom - 3, text.Width + 10, text.Height + 4);
+            dc.PushOpacity(0.85);
+            dc.DrawRoundedRectangle(b.Panel, null, box, 2, 2);
+            dc.Pop();
+            dc.DrawText(text, new Point(box.X + 5, box.Y + 2));
+            _attributionBox = box;
+        }
+        else if (Basemap is { IsAvailable: false })
+        {
+            DrawNote(dc, b, "Street map turned off in settings", new Point(ActualWidth - 10, bottom), centred: false, right: true);
+        }
     }
 
     private void DrawScaleBar(DrawingContext dc, Palette b)
@@ -451,6 +607,22 @@ public sealed class MapView : FrameworkElement
     }
 
     private void OnThemeChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private void OnBasemapContentChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private static void OnBasemapChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (MapView)d;
+        if (e.OldValue is MapBasemap old)
+        {
+            old.Changed -= view.OnBasemapContentChanged;
+        }
+
+        if (e.NewValue is MapBasemap map && view.IsLoaded)
+        {
+            map.Changed += view.OnBasemapContentChanged;
+        }
+    }
 
     /// <summary>The palette brushes, read at draw time so a theme switch shows on the next frame.</summary>
     private readonly struct Palette(FrameworkElement owner)

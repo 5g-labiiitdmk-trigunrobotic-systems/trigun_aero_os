@@ -6,7 +6,7 @@ This guide is for operators. Installing, upgrading and administering the PC are 
 
 - **Can:** watch a real drone running ArduPilot or PX4 over a USB/serial telemetry radio or UDP (MAVLink, read-only), receive telemetry from the built-in simulator or a recorded `.tsim` replay file, show it on Mission Control, fly the built-in simulator with the flight buttons or a gamepad, plan and check missions against vehicle limits and geofences, record flights, export them with checksums, replay them, and show a test-pattern video.
 - **Cannot:** send any command to a real vehicle. The Arm, Takeoff, Land, RTL, Pause and Abort buttons and the gamepad work only with *Simulator: controllable vehicle*. With a real drone they are disabled until the owner approves the [flight-command safety specification](safety/FLIGHT_COMMAND_SAFETY_SPEC.md) and command support is built and tested.
-- **Works offline.** Nothing in the app needs the internet. The release test starts it with all its network access blocked.
+- **Works offline.** Only the Street map uses the internet, to fetch map pictures for places you have not viewed before; places already viewed stay available offline. Everything else needs no internet, and the release test starts the app with all its network access blocked.
 
 ## Starting the app
 
@@ -71,6 +71,18 @@ Close Mission Planner, QGroundControl or any other program using the same COM po
 | Right stick | Fly forward, back, left and right |
 
 Moving a stick while flying switches the simulator to gamepad flight; letting go holds position. The strip's header shows the simulator's mode, height and whether a gamepad is connected. Some generic USB gamepads that are not Xbox-compatible (XInput) are not detected.
+
+## The map
+
+Mission Control and Mission Planner have **Plain / Street** at the top left of the map.
+
+- **Street** shows the OpenStreetMap street map under the route, fences and track. The first time you view a place it needs the internet; the pictures are then kept in `C:\ProgramData\TrigunAeroOS\Maps\TileCache` and shown offline. **Before going to a field without internet, open the area once at home and zoom in to the levels you will use.**
+- **Plain** is the dark ground with a grid and needs nothing.
+- **Satellite** is not available yet: it needs an account and key with an imagery provider.
+- **Clear path** (Mission Control toolbar) removes the flown trail from the map. Recorded flights are not affected.
+- The credit "© OpenStreetMap contributors" at the bottom right is required by OpenStreetMap; click it to open their copyright page.
+
+To stop the app from contacting any map server, an administrator sets `"MapTiles": { "Enabled": false }` in `appsettings.json` (see the deployment guide).
 
 ## Where your data is
 
