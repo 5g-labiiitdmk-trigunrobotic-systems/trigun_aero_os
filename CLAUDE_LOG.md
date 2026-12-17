@@ -815,3 +815,5 @@ v.vfr_hud_encode(5.0, 4.5, 90, 40, 150.0, 0.5).pack(v)
 - Owner: confirm ADR-0017 and its provisional defaults; decide whether the app may send stream-rate requests and a GCS heartbeat; decide whether UDP should listen only on this PC by default.
 - Not yet tested against real hardware; the first flight with a real radio is the owner's test. Commands to real vehicles still wait for the safety specification.
 - Earlier open items are unchanged (signing certificate, Inno Setup licence, ADR-0016 permissions, S-1/S-3).
+
+**Release 0.10.0 (owner: "Merge and release", 2026-12-17):** version raised to 0.10.0 in `Directory.Build.props` so the app reports the released version, and `docs/release/RELEASE_NOTES_0.10.0.md` added (the release workflow requires notes for the version).
