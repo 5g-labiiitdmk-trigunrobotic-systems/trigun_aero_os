@@ -191,6 +191,42 @@ public sealed class UiAutomationTests(ITestOutputHelper output) : IDisposable
 
             Assert.True(shell.SetTheme(ThemeChoice.Dark));
 
+            // ADR-0017: the serial/USB radio option, then the strip's buttons flying the controllable simulator.
+            operations = await OpenAsync<FlightOperationsViewModel>(shell, Section.FlightOperations);
+            operations.SelectedSource = FlightOperationsViewModel.SerialSource;
+            Assert.True(operations.IsSerial);
+            await WpfThread.Settle();
+            await CaptureAsync(window, "19-connect-telemetry-radio");
+
+            operations.SelectedSource = FlightOperationsViewModel.ControllableSimulator;
+            await operations.ConnectCommand.ExecuteAsync(null);
+            Assert.Equal("Connection: Connected", operations.Message);
+            var control = await OpenAsync<MissionControlViewModel>(shell, Section.MissionControl);
+            await shell.TickAsync();
+            Assert.True(control.ControlsAvailable);
+            Assert.NotEqual(MissionControlViewModel.NoVehicle, control.VehicleName);
+            await control.RunSimulatorControlCommand.ExecuteAsync(control.ControlActions.Single(a => a.Title == "Arm"));
+            await control.RunSimulatorControlCommand.ExecuteAsync(control.ControlActions.Single(a => a.Title == "Takeoff"));
+            for (var i = 0; i < 12; i++)
+            {
+                await Task.Delay(250);
+                await shell.TickAsync();
+                await shell.PollGamepadAsync(); // no controller on CI: must do nothing and not fail
+            }
+
+            Assert.StartsWith("Simulator ·", control.ControlStatusText, StringComparison.Ordinal);
+            await WpfThread.Settle();
+            await CaptureAsync(window, "20-flight-controls-simulator");
+            await control.RunSimulatorControlCommand.ExecuteAsync(control.AbortAction);
+            Assert.Contains("Holding", control.ControlStatusText, StringComparison.Ordinal);
+
+            operations = await OpenAsync<FlightOperationsViewModel>(shell, Section.FlightOperations);
+            await operations.DisconnectCommand.ExecuteAsync(null);
+            control = await OpenAsync<MissionControlViewModel>(shell, Section.MissionControl);
+            await shell.TickAsync();
+            Assert.False(control.ControlsAvailable);
+            Assert.False(control.RunSimulatorControlCommand.CanExecute(control.AbortAction));
+
             // Close as a user does, then shut down the way the application does at exit.
             window.Close();
             await AppShutdown.RunAsync(host, logger: null);

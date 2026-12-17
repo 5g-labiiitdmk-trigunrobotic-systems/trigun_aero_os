@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using TrigunAeroOS.Application.Abstractions.Input;
 using TrigunAeroOS.Application.Abstractions.Simulation;
 using TrigunAeroOS.Application.Abstractions.Telemetry;
 using TrigunAeroOS.Application.Security;
@@ -11,6 +12,7 @@ using TrigunAeroOS.Application.Telemetry;
 using TrigunAeroOS.Domain.Connections;
 using TrigunAeroOS.Domain.Telemetry;
 using TrigunAeroOS.Domain.Users;
+using TrigunAeroOS.Infrastructure.Input;
 using TrigunAeroOS.Infrastructure.Simulation;
 using TrigunAeroOS.Infrastructure.Telemetry;
 using TrigunAeroOS.Infrastructure.Tests.Security;
@@ -222,6 +224,100 @@ public sealed class LiveLinkAndSimulatorControlTests
         return state;
     }
 
+    [Fact]
+    public async Task Gamepad_flies_the_controllable_simulator_one_press_at_a_time()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var pad = new FakeGamepad();
+        var gamepad = new GamepadSimulatorControl(pad, rig.Control);
+        await rig.Manager.ConnectAsync(new TransportProfile(TransportKind.Simulator, SimulatorScenarios.Controllable), Ct);
+
+        pad.State = new GamepadSnapshot(GamepadButtons.Start, 0, 0, 0, 0);
+        Assert.True((await gamepad.PollAsync(Ct))?.Accepted);
+        Assert.True(gamepad.IsConnected);
+        Assert.Null(await gamepad.PollAsync(Ct)); // still held: no second command
+
+        pad.State = new GamepadSnapshot(GamepadButtons.A, 0, 0, 0, 0);
+        Assert.True((await gamepad.PollAsync(Ct))?.Accepted);
+        await Until(() => Task.FromResult(rig.Vehicle.Status.Mode == SimulatedFlightMode.Hold));
+
+        // Right stick forward: manual flight; letting go centres the sticks.
+        pad.State = new GamepadSnapshot(GamepadButtons.None, 0, 0, 0, 1);
+        await gamepad.PollAsync(Ct);
+        Assert.Equal(SimulatedFlightMode.Manual, rig.Vehicle.Status.Mode);
+        await Until(() => Task.FromResult(rig.Manager.Snapshot()[TelemetryField.GroundSpeed].Value is > 3));
+        pad.State = new GamepadSnapshot(GamepadButtons.None, 0, 0, 0, 0);
+        await gamepad.PollAsync(Ct);
+
+        // Both shoulders: Abort (hold). One shoulder alone does nothing.
+        pad.State = new GamepadSnapshot(GamepadButtons.LeftShoulder, 0, 0, 0, 0);
+        Assert.Null(await gamepad.PollAsync(Ct));
+        pad.State = new GamepadSnapshot(GamepadButtons.LeftShoulder | GamepadButtons.RightShoulder, 0, 0, 0, 0);
+        var abort = await gamepad.PollAsync(Ct);
+        Assert.True(abort?.Accepted);
+        Assert.Equal(SimulatedFlightMode.Hold, rig.Vehicle.Status.Mode);
+
+        // Unplugged: nothing happens and the status says so.
+        pad.State = null;
+        Assert.Null(await gamepad.PollAsync(Ct));
+        Assert.False(gamepad.IsConnected);
+    }
+
+    [Fact]
+    public async Task Gamepad_does_nothing_with_a_real_link_or_the_circling_simulator()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var pad = new FakeGamepad { State = new GamepadSnapshot(GamepadButtons.Start, 0, 1, 0, 1) };
+        var gamepad = new GamepadSimulatorControl(pad, rig.Control);
+
+        Assert.Null(await gamepad.PollAsync(Ct)); // not connected at all
+        await rig.Manager.ConnectAsync(new TransportProfile(TransportKind.Simulator, SimulatorScenarios.SampleVehicle), Ct);
+        Assert.Null(await gamepad.PollAsync(Ct));
+        Assert.Equal(SimulatedFlightMode.Disarmed, rig.Vehicle.Status.Mode);
+        await rig.Manager.DisconnectAsync(Ct);
+
+        // Start held while the controllable simulator connects does not arm it; a fresh press does.
+        await rig.Manager.ConnectAsync(new TransportProfile(TransportKind.Simulator, SimulatorScenarios.Controllable), Ct);
+        pad.State = new GamepadSnapshot(GamepadButtons.Start, 0, 0, 0, 0);
+        Assert.Null(await gamepad.PollAsync(Ct));
+        pad.State = new GamepadSnapshot(GamepadButtons.None, 0, 0, 0, 0);
+        await gamepad.PollAsync(Ct);
+        pad.State = new GamepadSnapshot(GamepadButtons.Start, 0, 0, 0, 0);
+        Assert.True((await gamepad.PollAsync(Ct))?.Accepted);
+    }
+
+    [Fact]
+    public void XInput_state_maps_to_buttons_and_stick_fractions()
+    {
+        var state = new XInputGamepad.XInputGamepadState
+        {
+            Buttons = 0x1000 | 0x0100 | 0x0200 | 0x0010, // A, LB, RB, Start
+            ThumbLX = short.MinValue,
+            ThumbLY = short.MaxValue,
+            ThumbRX = 0,
+            ThumbRY = -16384,
+        };
+
+        var snapshot = XInputGamepad.Map(state);
+
+        Assert.Equal(GamepadButtons.A | GamepadButtons.LeftShoulder | GamepadButtons.RightShoulder | GamepadButtons.Start, snapshot.Buttons);
+        Assert.Equal(-1.0, snapshot.LeftX, 6);
+        Assert.Equal(1.0, snapshot.LeftY, 6);
+        Assert.Equal(0.0, snapshot.RightX, 6);
+        Assert.Equal(-0.5, snapshot.RightY, 3);
+    }
+
+    [Fact]
+    public void XInput_reader_returns_nothing_where_xinput_does_not_exist()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // On Windows the answer depends on whether a controller is plugged in.
+        }
+
+        Assert.Null(new XInputGamepad().TryRead());
+    }
+
     private static int FreeUdpPort()
     {
         using var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
@@ -281,5 +377,12 @@ public sealed class LiveLinkAndSimulatorControlTests
             await Manager.DisposeAsync();
             await Harness.DisposeAsync();
         }
+    }
+
+    private sealed class FakeGamepad : IGamepad
+    {
+        public GamepadSnapshot? State { get; set; }
+
+        public GamepadSnapshot? TryRead() => State;
     }
 }

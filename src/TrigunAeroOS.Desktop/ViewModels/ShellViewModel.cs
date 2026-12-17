@@ -39,6 +39,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private static readonly TimeSpan ActivityWriteInterval = TimeSpan.FromSeconds(30);
 
     private readonly DesktopServices _services;
+    private bool _gamepadBusy;
     private readonly ILogger<ShellViewModel> _logger;
     private readonly bool _automatic;
     private DateTimeOffset _lastActivityWrite = DateTimeOffset.MinValue;
@@ -305,6 +306,46 @@ public sealed partial class ShellViewModel : ObservableObject
         }
 
         ShowSignIn("You have signed out.");
+    }
+
+    /// <summary>
+    /// Called about twenty times a second by the window: reads the gamepad and flies the
+    /// controllable simulator with it (ADR-0017). Does nothing unless that simulator is the live
+    /// link, so the controller can never act on a real vehicle.
+    /// </summary>
+    public async Task PollGamepadAsync()
+    {
+        if (_gamepadBusy || !IsSignedIn || !_services.SimulatorControl.IsAvailable)
+        {
+            return;
+        }
+
+        // A command writes an audit row; the next tick must not start while that is in progress.
+        _gamepadBusy = true;
+        try
+        {
+            var result = await _services.Gamepad.PollAsync(CancellationToken.None).ConfigureAwait(true);
+            if (result is not null && CurrentPage is MissionControlViewModel missionControl)
+            {
+                missionControl.Message = result.Message;
+                missionControl.Refresh();
+            }
+        }
+        catch (Exception ex) when (ex is AuthorizationDeniedException or PersistenceException)
+        {
+            if (CurrentPage is { } page)
+            {
+                page.Message = ex is AuthorizationDeniedException
+                    ? "Your role may not fly the simulator."
+                    : "The simulator command was not recorded in the audit log, so it was not confirmed. See the log for details.";
+            }
+
+            DesktopLog.GamepadCommandFailed(_logger, ex);
+        }
+        finally
+        {
+            _gamepadBusy = false;
+        }
     }
 
     /// <summary>Called twice a second by the window. Live values come from memory only.</summary>

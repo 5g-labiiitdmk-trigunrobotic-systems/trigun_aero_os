@@ -1,29 +1,43 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TrigunAeroOS.Application.Abstractions.Persistence;
+using TrigunAeroOS.Application.Abstractions.Simulation;
+using TrigunAeroOS.Application.Abstractions.Telemetry;
 using TrigunAeroOS.Desktop.Presentation;
 using TrigunAeroOS.Domain.Geofences;
 using TrigunAeroOS.Domain.Missions;
 
 namespace TrigunAeroOS.Desktop.ViewModels.Pages;
 
-/// <summary>A flight-control button from the design. Every one is disabled until a safety specification is approved.</summary>
-public sealed record ControlAction(string Title, string Icon);
+/// <summary>
+/// A flight-control button from the design. It acts on the built-in simulator only (ADR-0017):
+/// the command goes to <see cref="TrigunAeroOS.Application.Simulation.SimulatorControlService"/>,
+/// which has no path to a real vehicle.
+/// </summary>
+public sealed record ControlAction(string Title, string Icon, SimulatorCommand Command, string GamepadButton)
+{
+    public string Hint => $"{Title} the simulated vehicle (gamepad: {GamepadButton}). {MissionControlViewModel.ControlsNotice}";
+}
 
 /// <summary>
 /// Mission Control from the owner's design of 2026-12-15: a full-size map with the mission,
 /// fence, track and vehicle; a right-hand column with the flight display, telemetry, video and
-/// messages; and the flight-control strip. The strip's buttons are shown but disabled: the owner
-/// chose to make them work, which first needs an approved safety specification and a chosen
-/// autopilot protocol (decision of 2026-12-10).
+/// messages; and the flight-control strip. The strip flies the built-in controllable simulator
+/// (owner's choice "Buttons plus a gamepad", 2026-12-17). Real vehicles stay receive-only until
+/// the flight-command safety specification is approved, so with any other link the buttons are
+/// disabled.
 /// </summary>
 public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
 {
-    public const string ControlsNotice = "Flight controls are not available yet. They need an approved safety specification and a chosen autopilot protocol. Nothing on this screen sends commands to a vehicle.";
+    public const string ControlsNotice = "These controls fly the built-in simulator only. Real vehicles are receive-only until the flight-command safety specification is approved.";
 
-    /// <summary>The short form shown in the flight-control strip's header.</summary>
-    public const string ControlsShortNotice = "Unavailable · needs an approved safety specification";
+    /// <summary>The strip's header while the controllable simulator is not the live link.</summary>
+    public const string ControlsShortNotice = "Simulator only · connect \"Simulator: controllable vehicle\" on Flight Operations";
+
+    /// <summary>The breadcrumb and strip title when nothing identifies a vehicle.</summary>
+    public const string NoVehicle = "No vehicle";
 
     private Mission? _mission;
     private IReadOnlyList<Geofence> _geofences = [];
@@ -72,7 +86,23 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
     /// <summary>The mission's vehicle, for the breadcrumb and the flight-control header.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FlightControlTitle))]
-    public partial string VehicleName { get; set; } = "No vehicle";
+    public partial string VehicleName { get; set; } = NoVehicle;
+
+    /// <summary>The selected mission's vehicle, when it names one.</summary>
+    private string? _missionVehicleName;
+
+    /// <summary>True while the controllable simulator is the live link: the strip's buttons work.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunSimulatorControlCommand))]
+    public partial bool ControlsAvailable { get; set; }
+
+    /// <summary>The strip header's right-hand text: simulator state, or why the buttons are off.</summary>
+    [ObservableProperty]
+    public partial string ControlStatusText { get; set; } = ControlsShortNotice;
+
+    /// <summary>True when there are no missions to choose: the toolbar shows a hint instead of an empty list.</summary>
+    [ObservableProperty]
+    public partial bool HasNoMissions { get; set; }
 
     public string FlightControlTitle => "FLIGHT CONTROL · " + VehicleName.ToUpperInvariant();
 
@@ -93,12 +123,29 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
     /// <summary>The strip's buttons left of the gap; ABORT stands apart on the right.</summary>
     public IReadOnlyList<ControlAction> ControlActions { get; } =
     [
-        new("Arm", "Power"),
-        new("Takeoff", "Takeoff"),
-        new("Land", "Land"),
-        new("RTL", "Home"),
-        new("Pause", "Pause"),
+        new("Arm", "Power", SimulatorCommand.Arm, "Start"),
+        new("Takeoff", "Takeoff", SimulatorCommand.Takeoff, "A"),
+        new("Land", "Land", SimulatorCommand.Land, "B"),
+        new("RTL", "Home", SimulatorCommand.ReturnToLaunch, "Y"),
+        new("Pause", "Pause", SimulatorCommand.Pause, "X"),
     ];
+
+    /// <summary>ABORT stops and holds the simulated vehicle where it is (the safety specification's recommended Abort; motors are never cut).</summary>
+    public ControlAction AbortAction { get; } = new("Abort", "Abort", SimulatorCommand.Abort, "LB + RB");
+
+    /// <summary>A strip button: acts on the controllable simulator only.</summary>
+    [RelayCommand(CanExecute = nameof(ControlsAvailable))]
+    private Task RunSimulatorControlAsync(ControlAction? action) => RunAsync(async () =>
+    {
+        if (action is null)
+        {
+            return;
+        }
+
+        var result = await Services.SimulatorControl.ExecuteAsync(action.Command, None).ConfigureAwait(true);
+        Message = result.Message;
+        Refresh();
+    });
 
     [RelayCommand]
     private void ToggleFollow() => FollowVehicle = !FollowVehicle;
@@ -123,6 +170,8 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
         }
 
         SelectedMission ??= Missions.FirstOrDefault();
+        HasNoMissions = Missions.Count == 0;
+        Refresh();
     });
 
     partial void OnSelectedMissionChanged(MissionSummary? value) => _ = RunWhenFreeAsync(async () =>
@@ -131,6 +180,8 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
         {
             _mission = null;
             _geofences = [];
+            _missionVehicleName = null;
+            Refresh();
             return;
         }
 
@@ -141,9 +192,9 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
         MissionStatus = readiness.IsReady ? "Validated" : "Not ready: " + readiness.Reason;
         MissionTone = readiness.IsReady ? Tone.Good : Tone.Warning;
         MissionTag = readiness.IsReady ? "Ready" : "Not ready";
-        VehicleName = value.VehicleId is { } vehicleId && await Services.Vehicles.GetAsync(vehicleId, None).ConfigureAwait(true) is { } vehicle
+        _missionVehicleName = value.VehicleId is { } vehicleId && await Services.Vehicles.GetAsync(vehicleId, None).ConfigureAwait(true) is { } vehicle
             ? vehicle.Name
-            : "No vehicle";
+            : null;
         if (_mission is not null)
         {
             WaypointCount = _mission.Waypoints.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -158,8 +209,62 @@ public sealed partial class MissionControlViewModel : PageViewModel, ILivePage
     public void Refresh()
     {
         ShowNoVehicle = Live.Link.Value == "Not connected";
+        VehicleName = CurrentVehicleName();
+        RefreshControls();
         OnPropertyChanged(nameof(HasMessages));
         (double, double)? vehicle = Live.Latitude is { } lat && Live.Longitude is { } lon ? (lat, lon) : null;
         Scene = MissionFacts.Scene(_mission, _geofences, Live.Track, vehicle, Live.HeadingDegrees) with { Home = Live.Home };
     }
+
+    /// <summary>
+    /// The mission's vehicle when it names one; otherwise whatever is connected (for example
+    /// "MAVLink system 1" or the simulator), so a live link never reads "No vehicle".
+    /// </summary>
+    private string CurrentVehicleName()
+    {
+        if (_missionVehicleName is { } name)
+        {
+            return name;
+        }
+
+        if (ShowNoVehicle)
+        {
+            return NoVehicle;
+        }
+
+        var telemetry = Services.Telemetry;
+        return telemetry.CurrentProfile?.Kind switch
+        {
+            TransportKind.Simulator when Services.SimulatorControl.IsAvailable => "Simulator (controllable)",
+            TransportKind.Simulator => "Simulator",
+            TransportKind.Replay => "Replay",
+            _ => telemetry.CurrentSourceId is { Length: > 0 } source ? source : "Connected vehicle",
+        };
+    }
+
+    private void RefreshControls()
+    {
+        ControlsAvailable = Services.SimulatorControl.IsAvailable;
+        if (!ControlsAvailable)
+        {
+            ControlStatusText = ControlsShortNotice;
+            return;
+        }
+
+        var status = Services.SimulatorControl.Status;
+        var gamepad = Services.Gamepad.IsConnected ? "gamepad connected" : "no gamepad";
+        ControlStatusText = string.Create(CultureInfo.CurrentCulture, $"Simulator · {ModeText(status.Mode)} · {status.AltitudeMeters:0.0} m · {gamepad}");
+    }
+
+    private static string ModeText(SimulatedFlightMode mode) => mode switch
+    {
+        SimulatedFlightMode.Disarmed => "Disarmed",
+        SimulatedFlightMode.ArmedOnGround => "Armed",
+        SimulatedFlightMode.TakingOff => "Taking off",
+        SimulatedFlightMode.Hold => "Holding",
+        SimulatedFlightMode.Manual => "Gamepad",
+        SimulatedFlightMode.ReturningHome => "Returning home",
+        SimulatedFlightMode.Landing => "Landing",
+        _ => mode.ToString(),
+    };
 }

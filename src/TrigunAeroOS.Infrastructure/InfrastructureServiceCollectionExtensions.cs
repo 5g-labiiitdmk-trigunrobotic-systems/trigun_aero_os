@@ -51,6 +51,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<TelemetryChannelFactory>();
         services.AddSingleton<ITelemetryChannelFactory>(sp => sp.GetRequiredService<TelemetryChannelFactory>());
         services.AddSingleton<ITelemetrySourceCatalog>(sp => sp.GetRequiredService<TelemetryChannelFactory>());
+        services.AddSingleton<Application.Abstractions.Input.IGamepad, Input.XInputGamepad>();
         services.AddSingleton<IGisFileInspector, GeoJsonFileInspector>();
         services.AddSingleton<IMapFileStore, MapFileStore>();
         services.AddSingleton<IGeometryService, NtsGeometryService>();

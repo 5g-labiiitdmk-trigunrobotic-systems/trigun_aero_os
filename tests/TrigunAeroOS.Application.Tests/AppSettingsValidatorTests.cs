@@ -127,10 +127,10 @@ public sealed class AppSettingsValidatorTests
     }
 
     [Theory]
-    [InlineData("Serial")]
-    [InlineData("Udp")]
     [InlineData("Tcp")]
-    public void Only_simulator_and_replay_transports_can_be_allowed(string transport)
+    [InlineData("Bluetooth")]
+    [InlineData("")]
+    public void Only_known_transports_can_be_allowed(string transport)
     {
         var settings = new AppSettings();
         settings.Telemetry.AllowedTransports = ["Simulator", transport];
@@ -139,6 +139,20 @@ public sealed class AppSettingsValidatorTests
 
         Assert.True(result.Failed);
         Assert.Contains(result.Failures!, f => f.Contains("AllowedTransports", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Serial_and_udp_links_can_be_allowed_and_the_bind_address_must_be_an_ip()
+    {
+        // ADR-0017: the receive-only MAVLink links.
+        var settings = new AppSettings { DatabasePath = "Data/trigun.db" };
+        settings.Telemetry.AllowedTransports = ["Simulator", "Replay", "Serial", "Udp"];
+        Assert.False(_validator.Validate(null, settings).Failed);
+
+        settings.Telemetry.UdpBindAddress = "not an address";
+        var result = _validator.Validate(null, settings);
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("UdpBindAddress", StringComparison.Ordinal));
     }
 
     [Fact]

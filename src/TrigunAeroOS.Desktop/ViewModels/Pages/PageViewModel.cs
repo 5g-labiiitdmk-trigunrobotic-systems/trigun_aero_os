@@ -130,4 +130,7 @@ internal static partial class DesktopLog
 
     [LoggerMessage(EventId = 2002, Level = LogLevel.Warning, Message = "Background session check failed")]
     public static partial void SessionCheckFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 2003, Level = LogLevel.Warning, Message = "A gamepad command for the simulator failed")]
+    public static partial void GamepadCommandFailed(ILogger logger, Exception exception);
 }

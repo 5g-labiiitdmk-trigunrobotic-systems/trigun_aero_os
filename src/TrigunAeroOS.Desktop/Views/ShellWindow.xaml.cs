@@ -16,9 +16,13 @@ public partial class ShellWindow
     /// <summary>How often live values are copied from memory to the screen (twice a second).</summary>
     private static readonly TimeSpan LiveRefreshInterval = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>How often the gamepad is read while the controllable simulator is connected (20 times a second).</summary>
+    private static readonly TimeSpan GamepadPollInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly ShellViewModel _viewModel;
     private readonly DispatcherTimer _sessionTimer;
     private readonly DispatcherTimer _liveTimer;
+    private readonly DispatcherTimer _gamepadTimer;
 
     public ShellWindow(ShellViewModel viewModel)
     {
@@ -36,10 +40,15 @@ public partial class ShellWindow
         _liveTimer.Tick += async (_, _) => await _viewModel.TickAsync().ConfigureAwait(true);
         _liveTimer.Start();
 
+        _gamepadTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = GamepadPollInterval };
+        _gamepadTimer.Tick += async (_, _) => await _viewModel.PollGamepadAsync().ConfigureAwait(true);
+        _gamepadTimer.Start();
+
         Closed += (_, _) =>
         {
             _sessionTimer.Stop();
             _liveTimer.Stop();
+            _gamepadTimer.Stop();
         };
     }
 
