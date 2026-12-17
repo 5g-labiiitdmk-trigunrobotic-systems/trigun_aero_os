@@ -117,7 +117,7 @@ function Assert-DataFolderShared {
         $ruleSid = try { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { $_.IdentityReference.Value }
         $ruleSid -notin @('S-1-5-18', 'S-1-5-32-544', $UsersSid)
     })
-    Assert-True ($others.Count -eq 0) "no other accounts have access (found: $(($others.IdentityReference | Select-Object -Unique) -join ', '))"
+    Assert-True ($others.Count -eq 0) "no other accounts have access (found: $((@($others | ForEach-Object { $_.IdentityReference.Value }) | Select-Object -Unique) -join ', '))"
     # Files created before the installer set the permissions follow the folder too.
     Get-ChildItem $DataRoot -Recurse -Force -Directory | Select-Object -First 50 | ForEach-Object {
         Assert-True ([bool](Get-RuleFor (Get-Acl $_.FullName) $UsersSid)) "Users can modify $($_.FullName)"
