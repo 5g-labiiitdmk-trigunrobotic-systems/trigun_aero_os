@@ -6,12 +6,23 @@ public sealed class TelemetrySettings
     public const int MinStaleMilliseconds = 100;
     public const int MaxStaleMilliseconds = 60_000;
 
+    /// <summary>Baud rates offered for serial links. 57600 is the usual telemetry-radio rate; 115200 the usual USB rate.</summary>
+    public static IReadOnlyList<int> SupportedBaudRates { get; } = [9_600, 19_200, 38_400, 57_600, 115_200, 230_400, 460_800, 921_600];
+
+    /// <summary>The usual MAVLink ground-station UDP port.</summary>
+    public const int DefaultUdpPort = 14_550;
+
     /// <summary>
-    /// Transports this installation may open. Only the kinds built so far can be listed:
-    /// <c>Simulator</c> and <c>Replay</c>. Serial and network transports need an approved
-    /// protocol first (ADR-0006 item 3).
+    /// Transports this installation may open: <c>Simulator</c>, <c>Replay</c>, <c>Serial</c> and
+    /// <c>Udp</c>. Serial and Udp carry MAVLink and only receive (ADR-0017).
     /// </summary>
-    public List<string> AllowedTransports { get; set; } = ["Simulator", "Replay"];
+    public List<string> AllowedTransports { get; set; } = ["Simulator", "Replay", "Serial", "Udp"];
+
+    /// <summary>
+    /// Local address the UDP transport listens on. <c>0.0.0.0</c> (all network adapters) is needed
+    /// for Wi-Fi telemetry; <c>127.0.0.1</c> limits it to this PC, for example for SITL.
+    /// </summary>
+    public string UdpBindAddress { get; set; } = "0.0.0.0";
 
     /// <summary>
     /// A field older than this is shown as Stale. A display rule, not a flight limit; provisional
@@ -53,5 +64,8 @@ public static class SimulatorScenarios
     /// <summary>The same flight with malformed, oversized, unknown, out-of-range and stale frames mixed in.</summary>
     public const string FaultInjection = "FaultInjection";
 
-    public static IReadOnlyList<string> All { get; } = [SampleVehicle, FaultInjection];
+    /// <summary>A vehicle that waits on the ground and flies when commanded: flight buttons and gamepad (ADR-0017).</summary>
+    public const string Controllable = "Controllable";
+
+    public static IReadOnlyList<string> All { get; } = [SampleVehicle, FaultInjection, Controllable];
 }

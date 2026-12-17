@@ -19,15 +19,38 @@ public interface ITelemetryTransport : IAsyncDisposable
     ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken);
 }
 
-/// <summary>Kinds of transport this build can open. Serial and network wait for an approved protocol.</summary>
+/// <summary>Kinds of transport this build can open. Serial and Udp carry MAVLink and are receive-only (ADR-0017).</summary>
 public enum TransportKind
 {
     Simulator,
     Replay,
+
+    /// <summary>A serial port: USB telemetry radio or the flight controller's USB port.</summary>
+    Serial,
+
+    /// <summary>UDP datagrams received on a local port.</summary>
+    Udp,
 }
 
-/// <summary>What to connect to. For Replay, <see cref="ReplayFileName"/> is a file name inside the managed Flights folder.</summary>
-public sealed record TransportProfile(TransportKind Kind, string? SimulatorScenario = null, string? ReplayFileName = null);
+/// <summary>
+/// What to connect to. For Replay, <see cref="ReplayFileName"/> is a file name inside the managed
+/// Flights folder. For Serial, <see cref="SerialPort"/> and <see cref="BaudRate"/>; for Udp,
+/// <see cref="UdpPort"/> (the local port to listen on).
+/// </summary>
+public sealed record TransportProfile(
+    TransportKind Kind,
+    string? SimulatorScenario = null,
+    string? ReplayFileName = null,
+    string? SerialPort = null,
+    int? BaudRate = null,
+    int? UdpPort = null);
+
+/// <summary>Lists what the connection screen can offer.</summary>
+public interface ITelemetrySourceCatalog
+{
+    /// <summary>Serial ports present on this PC now.</summary>
+    IReadOnlyList<string> SerialPorts();
+}
 
 /// <summary>
 /// A transport plus the decoder for the protocol it carries. <paramref name="HistoricalTimestamps"/>

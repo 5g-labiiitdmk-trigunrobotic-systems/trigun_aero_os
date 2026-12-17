@@ -329,7 +329,7 @@ public sealed class TelemetryConnectionTests
 
         public TelemetryConnectionManager NewManager(Desk desk)
         {
-            var factory = new TelemetryChannelFactory(Harness.Db.Paths, Options.Create(_settings), TimeProvider.System)
+            var factory = new TelemetryChannelFactory(Harness.Db.Paths, Options.Create(_settings), TimeProvider.System, new TrigunAeroOS.Infrastructure.Simulation.SimulatedVehicle())
             {
                 SimulatorOptionsOverride = _ => _simulator,
                 ReplayChunkDelay = TimeSpan.Zero,

@@ -6,6 +6,7 @@ using TrigunAeroOS.Application.Abstractions.Files;
 using TrigunAeroOS.Application.Abstractions.Gis;
 using TrigunAeroOS.Application.Abstractions.Persistence;
 using TrigunAeroOS.Application.Abstractions.Security;
+using TrigunAeroOS.Application.Abstractions.Simulation;
 using TrigunAeroOS.Application.Abstractions.Telemetry;
 using TrigunAeroOS.Application.Abstractions.Video;
 using TrigunAeroOS.Application.Diagnostics;
@@ -15,6 +16,7 @@ using TrigunAeroOS.Infrastructure.FileStorage;
 using TrigunAeroOS.Infrastructure.Gis;
 using TrigunAeroOS.Infrastructure.Persistence.Sqlite;
 using TrigunAeroOS.Infrastructure.Security;
+using TrigunAeroOS.Infrastructure.Simulation;
 using TrigunAeroOS.Infrastructure.Telemetry;
 using TrigunAeroOS.Infrastructure.Video;
 
@@ -44,7 +46,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IDatabaseMaintenance, SqliteDatabaseMaintenance>();
         services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
         services.AddSingleton<IOperatingSystemAdministrator, WindowsOperatingSystemAdministrator>();
-        services.AddSingleton<ITelemetryChannelFactory, TelemetryChannelFactory>();
+        services.AddSingleton<SimulatedVehicle>();
+        services.AddSingleton<ISimulatedVehicle>(sp => sp.GetRequiredService<SimulatedVehicle>());
+        services.AddSingleton<TelemetryChannelFactory>();
+        services.AddSingleton<ITelemetryChannelFactory>(sp => sp.GetRequiredService<TelemetryChannelFactory>());
+        services.AddSingleton<ITelemetrySourceCatalog>(sp => sp.GetRequiredService<TelemetryChannelFactory>());
         services.AddSingleton<IGisFileInspector, GeoJsonFileInspector>();
         services.AddSingleton<IMapFileStore, MapFileStore>();
         services.AddSingleton<IGeometryService, NtsGeometryService>();

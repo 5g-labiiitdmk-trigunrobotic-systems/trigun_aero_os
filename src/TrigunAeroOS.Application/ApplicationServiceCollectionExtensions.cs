@@ -42,6 +42,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<MissionService>();
         services.AddSingleton<MapLayerService>();
         services.AddSingleton<TelemetryConnectionManager>();
+        services.AddSingleton<Simulation.SimulatorControlService>();
 
         services.AddSingleton<FlightRecorder>();
         services.AddSingleton<FlightHistoryService>();

@@ -22,6 +22,8 @@
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Formatting.Compact" />
     <PackageReference Include="Serilog.Sinks.File" />
+    <!-- Serial telemetry radios (ADR-0017). Read-only use: the transport never writes. -->
+    <PackageReference Include="System.IO.Ports" />
   </ItemGroup>
 
   <ItemGroup>
