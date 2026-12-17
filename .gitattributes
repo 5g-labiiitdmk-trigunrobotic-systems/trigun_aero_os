@@ -4,3 +4,5 @@
 *.png binary
 *.ico binary
 *.ttf binary
+*.iss text eol=crlf
+installer/*.txt text eol=crlf

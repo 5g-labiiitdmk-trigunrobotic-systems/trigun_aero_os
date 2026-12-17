@@ -11,9 +11,9 @@
 | ID | Finding | Rating | Status |
 |---|---|---|---|
 | S-1 | Any Windows user who can run the app can also edit its database file directly, so application roles are not a security boundary between Windows users | High | Owner decision (below) |
-| S-2 | The data folder relies on the default `%ProgramData%` permissions until the installer sets restrictive ones | Medium | Planned for Phase 9 (ADR-0007) |
+| S-2 | The data folder relies on the default `%ProgramData%` permissions until the installer sets restrictive ones | Medium | **Fixed in Phase 9**: the installer sets explicit permissions (ADR-0016). Every local user may change the shared data by design (ADR-0007), so S-1 still applies |
 | S-3 | The database is not encrypted at rest. It holds password hashes, the audit log and flight tracks | Medium | Owner decision (below) |
-| S-4 | No installer or update package exists yet, so nothing is signed | Medium | Phase 9 (blueprint: "Sign installer") |
+| S-4 | No installer or update package exists yet, so nothing is signed | Medium | Phase 9 built the installer and a signing step (ADR-0016). **Open until the owner provides a code-signing certificate**; releases are unsigned and publish a SHA-256 checksum |
 | S-5 | On a genuinely full disk, every signed-in action failed, including Stop recording | Medium (availability) | **Fixed** (R-2) |
 | S-6 | A backup interrupted by a full disk left a half-written file that looked like a backup | Medium (integrity) | **Fixed** (R-3) |
 | S-7 | No safety net existed if a future change logged a secret | Low | **Fixed** (R-1) |
@@ -47,8 +47,8 @@
 | File paths constrained | ✔ |
 | GIS and media inputs size-limited | ✔ 50 MB and 100,000 features for GIS by default; 512 MB for replay files; 5 MB for mission files |
 | Logs redact secrets | ✔ Templates reviewed, plus masking (R-1) |
-| Installer signed | ✘ Phase 9 (S-4) |
-| Update packages verified | ✘ Phase 9 (S-4) |
+| Installer signed | ✘ Signing step ready, waits for a certificate (S-4, ADR-0016) |
+| Update packages verified | — No automatic updates; each release publishes `SHA256SUMS.txt` (ADR-0016) |
 | Database backup/restore tested | ✔ `BackupRestoreTests`, plus the full-disk case (R-3) |
 | Security tests run in CI | ✔ Every test runs on each push. `dotnet list package --vulnerable --include-transitive` fails the build on a known vulnerability |
 

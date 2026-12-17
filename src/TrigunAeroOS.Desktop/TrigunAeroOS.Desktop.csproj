@@ -6,6 +6,8 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>TrigunAeroOS.Desktop</RootNamespace>
     <AssemblyName>TrigunAeroOS</AssemblyName>
+    <!-- Phase 9: releases are self-contained for 64-bit Windows, so the PC needs no .NET install (ADR-0016). -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <!-- Minimum Windows version is whatever .NET 10 supports; ADR-0006 records the provisional target. -->
   </PropertyGroup>
 
