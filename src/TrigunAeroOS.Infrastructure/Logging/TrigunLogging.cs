@@ -26,6 +26,7 @@ public static class TrigunLogging
             .MinimumLevel.Is(ParseLevel(configuration["Logging:LogLevel:Default"], LogEventLevel.Information))
             .MinimumLevel.Override("Microsoft", ParseLevel(configuration["Logging:LogLevel:Microsoft"], LogEventLevel.Warning))
             .Enrich.FromLogContext()
+            .Enrich.With(new SensitivePropertyMasker())
             .Enrich.WithProperty("Environment", environmentName)
             .Enrich.WithProperty("ProcessId", Environment.ProcessId)
             .WriteTo.File(

@@ -97,8 +97,18 @@ public sealed class AuthorizationService(IUnitOfWorkFactory unitOfWorkFactory, S
         }
 
         session.RecordActivity(now);
-        await uow.Sessions.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
-        await uow.CommitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await uow.Sessions.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
+            await uow.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (PersistenceException ex) when (ex.Kind == PersistenceErrorKind.StorageFull)
+        {
+            // On a full disk the activity time cannot be saved. Every check above still passed, so
+            // the operation goes ahead: otherwise nobody could stop a recording, read the flight
+            // history or free space once the disk fills. An unsaved activity time can only make the
+            // idle timeout end the session sooner, never later (Phase 8, storage pressure).
+        }
 
         return new AuthorizedUser(user.Id, session.Id, user.Username, user.Role);
     }

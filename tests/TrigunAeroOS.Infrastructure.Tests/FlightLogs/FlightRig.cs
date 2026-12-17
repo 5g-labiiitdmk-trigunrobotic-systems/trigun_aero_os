@@ -68,9 +68,9 @@ internal sealed class FlightRig : IAsyncDisposable
 
     public Guid VehicleId { get; private set; }
 
-    public static async Task<FlightRig> CreateAsync(Action<AppSettings>? configure = null, SimulatorOptions? simulator = null)
+    public static async Task<FlightRig> CreateAsync(Action<AppSettings>? configure = null, SimulatorOptions? simulator = null, string? parentDirectory = null)
     {
-        var harness = await SecurityHarness.CreateAsync();
+        var harness = await SecurityHarness.CreateAsync(parentDirectory: parentDirectory);
         await harness.SignInAdminAsync();
         var settings = new AppSettings();
         settings.Recording.FlushIntervalMilliseconds = 50;

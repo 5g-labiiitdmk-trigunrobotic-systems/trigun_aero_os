@@ -7,6 +7,7 @@ using TrigunAeroOS.Domain.Connections;
 using TrigunAeroOS.Domain.FlightSessions;
 using TrigunAeroOS.Infrastructure.Telemetry.Transports;
 using TrigunAeroOS.Infrastructure.Tests.FlightLogs;
+using TrigunAeroOS.Infrastructure.Tests.Performance;
 using Xunit.Abstractions;
 using static TrigunAeroOS.Infrastructure.Tests.FlightLogs.FlightRig;
 
@@ -18,6 +19,7 @@ namespace TrigunAeroOS.Infrastructure.Tests.Robustness;
 /// be lost, leak or slow down. The length comes from TRIGUN_SOAK_SECONDS (CI default 15 s;
 /// the test report records a longer run).
 /// </summary>
+[Collection(RunAlone.Name)]
 public sealed class SimulatorSoakTests(ITestOutputHelper output)
 {
     private static readonly TimeSpan Duration = TimeSpan.FromSeconds(

@@ -16,5 +16,6 @@
 | [0012](0012-desktop-ui-from-owner-mockup.md) | Desktop UI from the owner's mockup (Phase 6) | **Proposed, awaiting owner** |
 | [0013](0013-one-running-copy-per-data-folder.md) | One running copy per data folder | Accepted |
 | [0014](0014-desktop-ui-from-owner-design.md) | Desktop UI restyled to the owner's design (dark and light themes) | Proposed |
+| [0015](0015-mavlink-flight-command-safety.md) | MAVLink flight commands: safety specification before any code | Proposed |
 
 Copy [`template.md`](template.md) for a new record. Number sequentially and never reuse a number; supersede instead of editing an accepted decision.

@@ -15,6 +15,7 @@ using TrigunAeroOS.Desktop.ViewModels;
 using TrigunAeroOS.Desktop.ViewModels.Pages;
 using TrigunAeroOS.Desktop.Views;
 using TrigunAeroOS.Domain.FlightSessions;
+using Xunit.Abstractions;
 
 namespace TrigunAeroOS.Desktop.Tests;
 
@@ -25,7 +26,7 @@ namespace TrigunAeroOS.Desktop.Tests;
 /// error WPF reports while doing so fails the test, which catches misspelt property names that
 /// compile and load without complaint.
 /// </summary>
-public sealed class UiAutomationTests : IDisposable
+public sealed class UiAutomationTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("trigun-ui-").FullName;
 
@@ -41,6 +42,9 @@ public sealed class UiAutomationTests : IDisposable
             var settingsDirectory = WriteSettings();
             Guid sessionId;
 
+            // Start-up time, from building the host to a ready Mission Control (blueprint 12: under 5 s
+            // on the reference PC). In a test process the runtime is already loaded, so this is a lower bound.
+            var startClock = Stopwatch.StartNew();
             var host = HostFactory.Create(settingsDirectory, _root);
             await host.StartAsync();
             await AppStartup.RunAsync(host.Services);
@@ -56,6 +60,7 @@ public sealed class UiAutomationTests : IDisposable
             window.Show();
             await shell.InitializeAsync();
             await WpfThread.Settle();
+            output.WriteLine($"Start-up to a ready Mission Control: {startClock.Elapsed.TotalMilliseconds:F0} ms");
 
             // No sign-in screen: the app opens on Mission Control as the local administrator.
             Assert.True(shell.IsSignedIn);

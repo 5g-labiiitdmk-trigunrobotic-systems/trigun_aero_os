@@ -1,4 +1,6 @@
+using NetTopologySuite.Algorithm.Locate;
 using NetTopologySuite.Geometries;
+using NetTopologySuite.Geometries.Prepared;
 using NetTopologySuite.Operation.Valid;
 using TrigunAeroOS.Application.Abstractions.Gis;
 using TrigunAeroOS.Domain.Common;
@@ -8,12 +10,14 @@ namespace TrigunAeroOS.Infrastructure.Gis;
 
 /// <summary>
 /// NetTopologySuite implementation. X is longitude and Y is latitude, always, so the axis order
-/// cannot be mixed up (blueprint 7.5). Built polygons are cached per geofence id and version.
+/// cannot be mixed up (blueprint 7.5). Built polygons are cached per geofence id and version,
+/// with a prepared (indexed) form and bounding box so that checking a 10,000-waypoint mission
+/// against large zones stays interactive (Phase 8 performance report).
 /// </summary>
 internal sealed class NtsGeometryService : IGeometryService
 {
     private static readonly GeometryFactory Factory = new(new PrecisionModel(), 4326);
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid, int), Polygon> _cache = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(Guid, int), Zone> _cache = new();
 
     public IReadOnlyList<string> ValidatePolygon(IReadOnlyList<GeoCoordinate> exterior, IReadOnlyList<IReadOnlyList<GeoCoordinate>> holes)
     {
@@ -41,34 +45,56 @@ internal sealed class NtsGeometryService : IGeometryService
 
     public PointLocation Locate(GeoCoordinate point, Geofence geofence)
     {
-        var polygon = PolygonFor(geofence);
-        var p = Factory.CreatePoint(new Coordinate(point.Longitude, point.Latitude));
-        return polygon.Boundary.Intersects(p) ? PointLocation.Boundary
-            : polygon.Contains(p) ? PointLocation.Inside
-            : PointLocation.Outside;
+        var zone = ZoneFor(geofence);
+        var c = new Coordinate(point.Longitude, point.Latitude);
+        if (!zone.Envelope.Covers(c))
+        {
+            return PointLocation.Outside;
+        }
+
+        return zone.Locator.Locate(c) switch
+        {
+            Location.Interior => PointLocation.Inside,
+            Location.Boundary => PointLocation.Boundary,
+            _ => PointLocation.Outside,
+        };
     }
 
     public bool SegmentEntersInterior(GeoCoordinate legStart, GeoCoordinate legEnd, Geofence geofence)
     {
-        var polygon = PolygonFor(geofence);
+        var zone = ZoneFor(geofence);
         var line = Line(legStart, legEnd);
 
+        // Most legs are nowhere near a given zone: rule those out with the prepared intersection test.
+        if (!zone.Envelope.Intersects(line.EnvelopeInternal) || !zone.Prepared.Intersects(line))
+        {
+            return false;
+        }
+
         // DE-9IM pattern: the polygon's interior meets the line's interior. Touching the edge does not count.
-        return polygon.Relate(line, "T********");
+        return zone.Polygon.Relate(line, "T********");
     }
 
-    public bool SegmentStaysWithin(GeoCoordinate legStart, GeoCoordinate legEnd, Geofence geofence) =>
-        PolygonFor(geofence).Covers(Line(legStart, legEnd));
+    public bool SegmentStaysWithin(GeoCoordinate legStart, GeoCoordinate legEnd, Geofence geofence)
+    {
+        var zone = ZoneFor(geofence);
+        var line = Line(legStart, legEnd);
+        return zone.Envelope.Covers(line.EnvelopeInternal) && zone.Prepared.Covers(line);
+    }
 
     private static Geometry Line(GeoCoordinate from, GeoCoordinate to) =>
         from == to
             ? Factory.CreatePoint(new Coordinate(from.Longitude, from.Latitude))
             : Factory.CreateLineString([new Coordinate(from.Longitude, from.Latitude), new Coordinate(to.Longitude, to.Latitude)]);
 
-    private Polygon PolygonFor(Geofence geofence)
+    private Zone ZoneFor(Geofence geofence)
     {
         ArgumentNullException.ThrowIfNull(geofence);
-        return _cache.GetOrAdd((geofence.Id, geofence.Version), _ => Build(geofence.Exterior, geofence.Holes));
+        return _cache.GetOrAdd((geofence.Id, geofence.Version), _ =>
+        {
+            var polygon = Build(geofence.Exterior, geofence.Holes);
+            return new Zone(polygon, PreparedGeometryFactory.Prepare(polygon), new IndexedPointInAreaLocator(polygon), polygon.EnvelopeInternal);
+        });
     }
 
     private static Polygon Build(IReadOnlyList<GeoCoordinate> exterior, IReadOnlyList<IReadOnlyList<GeoCoordinate>> holes) =>
@@ -88,4 +114,6 @@ internal sealed class NtsGeometryService : IGeometryService
         TopologyValidationErrors.InvalidCoordinate => "A coordinate is not a number",
         _ => "The boundary is not a valid polygon",
     };
+
+    private sealed record Zone(Polygon Polygon, IPreparedGeometry Prepared, IndexedPointInAreaLocator Locator, Envelope Envelope);
 }
