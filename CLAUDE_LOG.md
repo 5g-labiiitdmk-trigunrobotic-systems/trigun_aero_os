@@ -858,3 +858,16 @@ v.vfr_hud_encode(5.0, 4.5, 90, 40, 150.0, 0.5).pack(v)
 - **Privacy:** viewing a new area tells the tile server roughly where the user is looking. This is stated in the ADR and guides, with the setting that turns it off.
 - **Projection:** the overlays keep their equirectangular projection; tile corners go through it. At mission scale (a few kilometres) the difference from Web Mercator is far below a pixel.
 
+
+## Entry 16: End-to-end street map check
+
+**Task:** The owner asked to "test the app and let me know map is working" (2026-12-21).
+
+**Approach:** the WPF app cannot run in the Linux workspace, so a new Windows workflow starts the real app against the real OpenStreetMap server and saves screenshots. The simulator's home (10° N 20° E) is open desert, where a working map looks like plain land, so the check plans a mission over central Chennai and feeds the app real MAVLink 2 packets over UDP from a stand-in drone circling there. That also exercises the real-drone link (ADR-0017) on the way.
+
+**Changes:**
+
+| File | Change | Why |
+|---|---|---|
+| `tests/…/StreetMapTests.cs` | Street tiles download for the Mission Planner; the MAVLink drone, its trail and the mission draw on Mission Control over streets; zooming in downloads finer tiles; Plain still works; after a restart the same place draws from the cache with no new downloads | The owner's question, answered by checks rather than by eye alone. Does nothing unless `TRIGUN_MAP_TEST_DIR` is set, so normal CI does not depend on the internet |
+| `.github/workflows/street-map-check.yml` | Runs that test on windows-latest (by hand, or when map code changes on a working branch) and prints the screenshots into the log | Screens are reviewed from the job log |

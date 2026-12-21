@@ -1,0 +1,62 @@
+name: Street map check
+
+# Starts the real application on Windows and checks the OpenStreetMap street map end to end:
+# tiles download, a MAVLink drone and its trail draw over them, zoom fetches finer tiles, and a
+# restart shows the same place from the cache. Needs the internet, so it is kept out of normal CI.
+# Runs by hand, or when the map code or this check changes on a working branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'tests/TrigunAeroOS.Desktop.Tests/StreetMapTests.cs'
+      - 'src/TrigunAeroOS.Desktop/Controls/MapView.cs'
+      - 'src/TrigunAeroOS.Desktop/ViewModels/MapBasemap.cs'
+      - 'src/TrigunAeroOS.Infrastructure/Maps/**'
+      - '.github/workflows/street-map-check.yml'
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  CI: 'true'
+
+jobs:
+  street-map:
+    name: Street map (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore (locked) and build
+        run: ./scripts/build.ps1 -Configuration Release -Locked
+      - name: Run the street map check
+        env:
+          TRIGUN_MAP_TEST_DIR: ${{ github.workspace }}/map-screenshots
+        run: dotnet test tests/TrigunAeroOS.Desktop.Tests --configuration Release --no-build --filter "FullyQualifiedName~StreetMapTests" --logger "console;verbosity=detailed"
+      - name: Print screenshots into the log
+        # Each PNG is printed as base64 between markers so it can be rebuilt from the log.
+        if: always()
+        run: |
+          Get-ChildItem map-screenshots/*.png -ErrorAction SilentlyContinue | ForEach-Object {
+            "=== SCREENSHOT BEGIN $($_.Name)"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName), 'InsertLineBreaks')
+            "=== SCREENSHOT END $($_.Name)"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: street-map-screenshots
+          path: map-screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
